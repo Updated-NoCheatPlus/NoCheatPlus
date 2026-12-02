@@ -47,7 +47,7 @@ public class PlayerMoveData extends MoveData {
     public boolean lungingForward;
     
     /**
-     * A flag to handle the riptide effect/logic, particularly when on ground.<p>
+     * A flag to handle the riptide effect/logic when on ground.<p>
      * When the {@code releaseItem()} method is called, Minecraft checks whether
      * the player is on ground. If so, the player is not only pushed by the
      * calculated riptide vector, but is also moved upwards by {@code 1.2} blocks via a

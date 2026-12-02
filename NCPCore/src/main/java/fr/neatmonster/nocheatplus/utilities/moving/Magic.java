@@ -92,7 +92,6 @@ public class Magic {
     ///////////////////////////////////////////////
     // CraftBukkit/Minecraft constants.          //
     ///////////////////////////////////////////////
-    public static final float CB_DEFAULT_WALKSPEED = 0.2f;
     /** Minimum squared distance for bukkit to fire PlayerMoveEvents. PlayerConnection.java */
     public static final double CraftBukkit_minMoveSqDist = 1f / 256;
     /** Minimum distance (square root) for bukkit to fire PlayerMoveEvents. PlayerConnection.java */
@@ -149,19 +148,6 @@ public class Magic {
     public static final double GRAVITY_SPAN = GRAVITY_MAX - GRAVITY_MIN;
     
     
-    // *----------Horizontal speeds/modifiers----------*
-    public static final double WALK_SPEED = 0.221D;
-    /** Some kind of minimum y descend speed (note the negative sign), for an already advanced gliding/falling phase with elytra. */
-    public static final double GLIDE_DESCEND_PHASE_MIN = -Magic.GRAVITY_MAX - Magic.GRAVITY_SPAN;
-    /** Somewhat arbitrary, advanced glide phase, maximum descend speed gain (absolute value is negative). */
-    public static final double GLIDE_DESCEND_GAIN_MAX_NEG = -GRAVITY_MAX;
-    /**
-     * Somewhat arbitrary, advanced glide phase, maximum descend speed gain
-     * (absolute value is positive, a negative gain seen in relation to the
-     * moving direction).
-     */
-    public static final double GLIDE_DESCEND_GAIN_MAX_POS = GRAVITY_ODD / 1.95;
-    
     // *----------On ground judgement----------*
     public static final double Y_ON_GROUND_MIN = 0.000001;
     public static final double Y_ON_GROUND_MAX = 0.01;
@@ -177,14 +163,5 @@ public class Magic {
     // *----------Falling distance / damage / Nofall----------*
     /** The lower bound of fall distance for taking fall damage. */
     public static final double FALL_DAMAGE_DIST = 3.0;
-    /**
-     * The maximum distance that can be achieved with bouncing back from slime
-     * blocks.
-     */
-    public static final double BOUNCE_VERTICAL_MAX_DIST = 3.5;   
-    /** BlockBed, bounceUp method */
-    public static final double BED_BOUNCE_MULTIPLIER = 0.66;
-    /** BlockBed, bounceUp method */
-    public static final double BED_BOUNCE_MULTIPLIER_ENTITYLIVING = 0.8;
     
 }

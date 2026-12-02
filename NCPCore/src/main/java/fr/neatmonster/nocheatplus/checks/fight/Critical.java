@@ -74,7 +74,6 @@ public class Critical extends Check {
         final PlayerMoveData lastMove = mData.playerMoves.getFirstPastMove();
         final double mcFallDistance = (double) player.getFallDistance();
         final double ncpFallDistance = mData.noFallFallDistance;
-        final double realisticFallDistance = MovingUtil.getRealisticFallDistance(player, thisMove.from.getY(), thisMove.to.getY(), mData, pData);
         final PlayerMoveInfo moveInfo = auxMoving.usePlayerMoveInfo();
         moveInfo.set(player, loc, null, mCC.yOnGround);
         
@@ -83,7 +82,7 @@ public class Critical extends Check {
 
             if (pData.isDebugActive(type)) {
                 debug(player, 
-                    "Fall distances: MC(" + StringUtil.fdec3.format(mcFallDistance) +") | NCP("+ StringUtil.fdec3.format(ncpFallDistance) +") | R("+ StringUtil.fdec3.format(realisticFallDistance) +")"
+                    "Fall distances: MC(" + StringUtil.fdec3.format(mcFallDistance) +") | NCP("+ StringUtil.fdec3.format(ncpFallDistance) +")"
                     + "\nfD diff: " + StringUtil.fdec3.format(Math.abs(ncpFallDistance - mcFallDistance))
                     + "\nJumpPhase: " + mData.sfJumpPhase + " | NCP onGround: " + (thisMove.from.onGround ? "ground -> " : "--- -> ") + (thisMove.to.onGround ? "ground" : "---") + " | MC onGround: " + player.isOnGround()
                 ); // + ", packet onGround: " + packet.onGround); 

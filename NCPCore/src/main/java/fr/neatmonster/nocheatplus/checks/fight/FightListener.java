@@ -94,9 +94,6 @@ public class FightListener extends CheckListener implements JoinLeaveListener{
 
     /** Faster health regeneration check. */
     private final FastHeal fastHeal = addCheck(new FastHeal());
-
-    /** The god mode check. */
-    private final GodMode godMode = addCheck(new GodMode());
     
     /** The no swing check. */
     private final NoSwing noSwing = addCheck(new NoSwing());
@@ -518,20 +515,8 @@ public class FightListener extends CheckListener implements JoinLeaveListener{
             final IPlayerData damagedPData = DataManager.getPlayerData(damagedPlayer);
             damagedData = damagedPData.getGenericInstance(FightData.class);
             if (!damagedIsDead) {
-                // God mode check.
-                // (Do not test the savage.)
-                if (damagedPData.isCheckActive(CheckType.FIGHT_GODMODE, damagedPlayer)) {
-                    if (penaltyList == null) {
-                        penaltyList = new DefaultPenaltyList();
-                    }
-                    if (godMode.check(damagedPlayer, damagedIsFake, BridgeHealth.getRawDamage(event), damagedData, damagedPData)) {
-                        // It requested to "cancel" the players invulnerability, so set their noDamageTicks to 0.
-                        damagedPlayer.setNoDamageTicks(0);
-                    }
-                }
                 // Adjust buffer for fast heal check.
                 if (BridgeHealth.getHealth(damagedPlayer) >= BridgeHealth.getMaxHealth(damagedPlayer)) {
-                    // TODO: Might use the same FightData instance for GodMode.
                     if (damagedData.fastHealBuffer < 0) {
                         // Reduce negative buffer with each full health.
                         damagedData.fastHealBuffer /= 2;
@@ -661,11 +646,7 @@ public class FightListener extends CheckListener implements JoinLeaveListener{
             final IPlayerData damagedPData = DataManager.getPlayerData(damagedPlayer);
             final FightData damagedData = damagedPData.getGenericInstance(FightData.class);
             final int ndt = damagedPlayer.getNoDamageTicks();
-
-            if (damagedData.lastDamageTick == TickTask.getTick() && damagedData.lastNoDamageTicks != ndt) {
-                // Plugin compatibility thing.
-                damagedData.lastNoDamageTicks = ndt;
-            }
+            
             if (!protocolLibPresent) {
                 // Knock-back calculation (1.8: events only fire if they would count by ndt).
                 switch (event.getCause()) {
@@ -788,18 +769,6 @@ public class FightListener extends CheckListener implements JoinLeaveListener{
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void onEntityDeathEvent(final EntityDeathEvent event) {
-        // Only interested in dying players.
-        final Entity entity = event.getEntity();
-        if (entity instanceof Player) {
-            final Player player = (Player) entity;
-            if (godMode.isEnabled(player)) {
-                godMode.death(player);
-            }
-        }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerAnimation(final PlayerAnimationEvent event) {
         final FightData data = DataManager.getGenericInstance(event.getPlayer(), FightData.class);
         data.noSwingCount = Math.max(data.noSwingCount - 1, 0);
@@ -840,13 +809,8 @@ public class FightListener extends CheckListener implements JoinLeaveListener{
         }
         final Player player = (Player) entity;
         final FightData data = DataManager.getGenericInstance(player, FightData.class);
-        // Adjust god mode data:
         // Remember the time.
         data.regainHealthTime = System.currentTimeMillis();
-        // Set god-mode health to maximum.
-        // TODO: Mind that health regain might half the ndt.
-        final double health = Math.min(BridgeHealth.getHealth(player) + BridgeHealth.getAmount(event), BridgeHealth.getMaxHealth(player));
-        data.godModeHealth = Math.max(data.godModeHealth, health);
     }
     
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = false)

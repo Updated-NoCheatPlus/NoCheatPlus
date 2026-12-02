@@ -353,11 +353,6 @@ public class DefaultConfig extends ConfigFile {
         set(ConfPaths.FIGHT_FASTHEAL_INTERVAL, 4000L, 154);
         set(ConfPaths.FIGHT_FASTHEAL_BUFFER, 1000L, 154);
         set(ConfPaths.FIGHT_FASTHEAL_ACTIONS, "cancel vl>10 cancel log:fastheal:2:6:i vl>30 cancel log:fastheal:1:1:i vl>90 cancel log:fastheal:0:10:if cmdc:kickfastheal:0:10", 154);
-        // GodMode
-        set(ConfPaths.FIGHT_GODMODE_CHECK, "default", 154);
-        set(ConfPaths.FIGHT_GODMODE_LAGMINAGE, 1100, 154); // TODO: ndt/2 => 500-600.
-        set(ConfPaths.FIGHT_GODMODE_LAGMAXAGE, 5000, 154);
-        set(ConfPaths.FIGHT_GODMODE_ACTIONS, "cancel vl>10 cancel log:godmode:0:5:icf cmdc:kickgod:0:5", 154);
         // NoSwing
         set(ConfPaths.FIGHT_NOSWING_CHECK, "default", 154);
         set(ConfPaths.FIGHT_NOSWING_ACTIONS, "vl>2 cancel vl>10 log:noswing:2:5:i cancel", 154);
@@ -620,7 +615,6 @@ public class DefaultConfig extends ConfigFile {
         set(ConfPaths.STRINGS + ".freach", start + "tried to hit an entity from a suspicious distance (Reach: &6[reachdistance]&7)" + end, 154);
         set(ConfPaths.STRINGS + ".fselfhit", start + "tried to hit themselves" + end, 154);
         set(ConfPaths.STRINGS + ".fvisible", start + "tried to attack target through a solid obstacle" + end, 1154);
-        set(ConfPaths.STRINGS + ".godmode", start + "tried to ignore inflicted damage (Health: &7[health]&7)" + end, 154);
         set(ConfPaths.STRINGS + ".gutenberg", start + "created a book with too many pages" + end, 154);
         set(ConfPaths.STRINGS + ".improbable", start + "is exhibiting an erratic behaviour (Check: &6[tags]&7)" + end, 154);
         set(ConfPaths.STRINGS + ".instantbow", start + "tried to shoot an arrow too fast" + end, 154);
@@ -645,7 +639,6 @@ public class DefaultConfig extends ConfigFile {
         set(ConfPaths.STRINGS + ".kickfly", kick + "Moved unexpectedly.", 154);
         set(ConfPaths.STRINGS + ".kickflyingfrequency", kick + "Kicked for packet spam.", 154);
         set(ConfPaths.STRINGS + ".kickfrequency", kick + "Illegal block-breaking frequency.", 154);
-        set(ConfPaths.STRINGS + ".kickgod", kick + "GodMode?", 154);
         set(ConfPaths.STRINGS + ".kickillegalblockinteract", kick + "Illegal block interactions.", 154);
         set(ConfPaths.STRINGS + ".kickillegalrotations", kick + "Invalid rotations.", 154);
         set(ConfPaths.STRINGS + ".kickimprobable", kick + "Illegal client modifications.", 154);

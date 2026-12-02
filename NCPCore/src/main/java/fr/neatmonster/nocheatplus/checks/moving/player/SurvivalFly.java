@@ -1156,7 +1156,6 @@ public class SurvivalFly extends Check {
                 }
             }
             // Collision next.
-            // NOTE: Passing the unchecked y-distance is fine in this case. Vertical collision is checked with vdistrel (just separately).
             // TODO: Perhaps after this use collisionVector to store onGround? Also can not restore minecraft ground state with step and jump movement(like stairs)!
             Vector collisionVector = from.collide(new Vector(thisMove.xAllowedDistance, thisMove.yDistanceBeforeCollide, thisMove.zAllowedDistance), onGround, from.getBoundingBox());
             // Set the supporting block data.
@@ -2202,8 +2201,7 @@ public class SurvivalFly extends Check {
         // Test if this movement can fit into any pre-set envelope                  //
         //////////////////////////////////////////////////////////////////////////////
         // NOTE: order of these checks should be from most common to least common.
-        if (thisMove.yDistance == 0.0 && fromOnGround
-                && !from.isOnSlimeBlock()) {
+        if (thisMove.yDistance == 0.0 && fromOnGround && !from.isOnSlimeBlock()) {
             // No vertical motion in this case, as the player is on ground.
             thisMove.yAllowedDistance = thisMove.yDistanceBeforeCollide = 0.0;
             if (lastMove.ySimulatedMomentum != 0.0) {
@@ -2216,26 +2214,27 @@ public class SurvivalFly extends Check {
                     MotionSchedule motionType = MotionSchedule.forVersion(pData.getClientVersion());
                     if (motionType.liquidModel() == LiquidModel.FIXED_GRAVITY) {
                         thisMove.yDistanceBeforeCollide -= Magic.LEGACY_LIQUID_GRAVITY;
-                    } else {
-                        thisMove.yDistanceBeforeCollide = from.getFluidFallingAdjustedMovement(data.lastGravity, false, new Vector(0.0, thisMove.yAllowedDistance, 0.0), cData.wasSprinting).getY();
-                    }
+                    } 
+                    else thisMove.yDistanceBeforeCollide = from.getFluidFallingAdjustedMovement(data.lastGravity, false, new Vector(0.0, thisMove.yAllowedDistance, 0.0), cData.wasSprinting).getY();
                 }
-            } else if (lastMove.from.inLava) {
+            } 
+            else if (lastMove.from.inLava) {
                MotionSchedule motionType = MotionSchedule.forVersion(pData.getClientVersion());
                 if (data.lastFrictionVertical != Magic.LAVA_VERTICAL_INERTIA) {
                     thisMove.yDistanceBeforeCollide *= data.lastFrictionVertical;
                     if (BridgeMisc.hasGravity(player)) {
                         if (motionType.liquidModel() == LiquidModel.FIXED_GRAVITY) {
                             thisMove.yDistanceBeforeCollide -= Magic.LEGACY_LIQUID_GRAVITY;
-                        } else {
-                            thisMove.yDistanceBeforeCollide = from.getFluidFallingAdjustedMovement(data.lastGravity, false, new Vector(0.0, thisMove.yAllowedDistance, 0.0), cData.wasSprinting).getY();
-                        }
+                        } 
+                        else thisMove.yDistanceBeforeCollide = from.getFluidFallingAdjustedMovement(data.lastGravity, false, new Vector(0.0, thisMove.yAllowedDistance, 0.0), cData.wasSprinting).getY();
                     }
-                } else thisMove.yDistanceBeforeCollide *= data.lastFrictionVertical;
+                } 
+                else thisMove.yDistanceBeforeCollide *= data.lastFrictionVertical;
                 if (motionType.liquidModel() == LiquidModel.FLUID_FALLING && data.lastGravity != 0.0) {
                     thisMove.yDistanceBeforeCollide += -data.lastGravity / 4.0;
                 }
-            } else {
+            } 
+            else {
                 thisMove.yDistanceBeforeCollide -= data.lastGravity;
                 thisMove.yDistanceBeforeCollide *= data.lastFrictionVertical;
             }

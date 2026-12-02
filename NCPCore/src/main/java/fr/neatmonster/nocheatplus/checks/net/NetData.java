@@ -186,8 +186,7 @@ public class NetData extends ACheckData {
     
     // Shared.
     /**
-     * Last time some action was received (keep alive/flying/interaction). Also
-     * maintained for fight.godmode.
+     * Last time some action was received (keep alive/flying/interaction). 
      */
     public long lastKeepAliveTime = 0L;
 

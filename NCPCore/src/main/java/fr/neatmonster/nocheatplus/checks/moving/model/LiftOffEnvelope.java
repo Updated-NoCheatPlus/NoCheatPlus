@@ -15,13 +15,13 @@
 package fr.neatmonster.nocheatplus.checks.moving.model;
 
 /**
- * Basic preset envelopes for moving off one medium.
+ * Basic preset envelopes for jumping off one medium.
  * 
  * @author asofold
  *
  */
 public enum LiftOffEnvelope {
-    /** Normal in-air lift off, without any restrictions/specialties. Source: BASE_JUMP_POWER field in EntityLiving.java. All other envelopes are just: this constant * getBlockJumpFactor() */
+    /** Normal in-air lift off, without any restrictions. Source: BASE_JUMP_POWER field in EntityLiving.java. All other envelopes are just: this constant * getBlockJumpFactor() */
     NORMAL(0.42, 1.29, 6, true),
     // NOTE: Stuck-speed all have a jump height that is (almost) equal to lift-off speed.
     /** Web jump envelope (stuck-speed) */

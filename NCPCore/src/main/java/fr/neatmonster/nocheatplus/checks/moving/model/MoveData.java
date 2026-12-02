@@ -44,15 +44,25 @@ public class MoveData {
     public boolean valid = false; // Must initialize.
 
     /**
-     * Start point of a move, or a static location (join/teleport).
-     * 
-     * <p>Quick note on semantics: these fields (from/to) follow Bukkit's PlayerMoveEvent semantics.<br>
-     * {@code from} is the server's last known position for the entity. <br>
-     * For example, if the player was at (1,1,1) and the client sends an update to (2,1,1),
-     * Bukkit will fire a move event with {@code from}=(1,1,1) and {@code to}=(2,1,1).<br>
-     * From the server's perspective, the {@code from} location is the current/last-known position
-     * and {@code to} one is the destination <i>about</i> to be applied that's been reported by the client; however, from the client's perspective they
-     * already are at the {@code to} position when the packet is sent.
+     * <p>Quick note on semantics: these fields (from/to) follow
+     * Bukkit's PlayerMoveEvent semantics.</p>
+     *
+     * <p>{@code from} represents the entity's current server-side
+     * position before the movement update is processed. For example,
+     * if the player was at (1,1,1) and the client sends an update
+     * to (2,1,1), Bukkit will fire a move event with
+     * {@code from}=(1,1,1) and {@code to}=(2,1,1).</p>
+     *
+     * <p>From the server's perspective, {@code from} is the position
+     * the entity currently occupies, while {@code to} is the
+     * destination reported by the client and about to be applied.
+     * From the client's perspective, however, the movement has
+     * already been predicted/applied when the packet is sent.</p>
+     *
+     * <p>Note that NCP may split a Bukkit movement event into
+     * multiple movement segments. In that case, {@code from}
+     * represents the starting position of the respective segment,
+     * not necessarily the original event's {@code from}.</p>
      */
     public final LocationData from = new LocationData();
 

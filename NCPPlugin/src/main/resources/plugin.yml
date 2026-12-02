@@ -93,8 +93,6 @@ permissions:
         default: false
     nocheatplus.checks.fight.fastheal.silent:
         default: false
-    nocheatplus.checks.fight.godmode.silent:
-        default: false
     nocheatplus.checks.fight.noswing.silent:
         default: false
     nocheatplus.checks.fight.reach.silent:
@@ -233,8 +231,6 @@ permissions:
                         description: Allow the player to bypass the Direction check.
                     nocheatplus.checks.fight.fastheal:
                         description: Allow the player to bypass the FastHeal check.
-                    nocheatplus.checks.fight.godmode:
-                        description: Allow the player to bypass the GodMode check.
                     nocheatplus.checks.fight.noswing:
                         description: Allow the player to bypass the NoSwing check.
                     nocheatplus.checks.fight.reach:

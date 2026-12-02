@@ -36,8 +36,10 @@ import fr.neatmonster.nocheatplus.checks.moving.model.ModelFlying;
 import fr.neatmonster.nocheatplus.checks.moving.model.PlayerMoveData;
 import fr.neatmonster.nocheatplus.compat.BridgeMisc;
 import fr.neatmonster.nocheatplus.compat.blocks.changetracker.BlockChangeTracker;
+import fr.neatmonster.nocheatplus.compat.versions.ClientVersion;
 import fr.neatmonster.nocheatplus.components.modifier.IAttributeAccess;
 import fr.neatmonster.nocheatplus.components.registry.event.IGenericInstanceHandle;
+import fr.neatmonster.nocheatplus.players.DataManager;
 import fr.neatmonster.nocheatplus.players.IPlayerData;
 import fr.neatmonster.nocheatplus.utilities.StringUtil;
 import fr.neatmonster.nocheatplus.utilities.location.PlayerLocation;
@@ -288,6 +290,7 @@ public class CreativeFly extends Check {
 
         // Modifiers.
         double fSpeed;
+        final IPlayerData pData = DataManager.getPlayerData(player);
         // TODO: Make this configurable ! [Speed effect should not affect flying if not on ground.]
         if (model.getApplyModifiers()) {
             final double speedModifier = mcAccess.getHandle().getFasterMovementAmplifier(player);
@@ -297,8 +300,7 @@ public class CreativeFly extends Check {
             if (flying) {
                 // TODO: Consider mechanics for flying backwards.
                 fSpeed *= data.flySpeed / Magic.DEFAULT_FLYSPEED;
-                if (sprinting) {
-                    // TODO: Prevent for pre-1.8?
+                if (sprinting && pData.getClientVersion().isAtLeast(ClientVersion.V_1_8)) {
                     fSpeed *= model.getHorizontalModSprint();
                     tags.add("sprint");
                 }

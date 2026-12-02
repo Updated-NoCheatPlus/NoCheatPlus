@@ -497,12 +497,6 @@ public abstract class ConfPaths {
     public static final String  FIGHT_FASTHEAL_BUFFER                    = FIGHT_FASTHEAL + "buffer";
     public static final String  FIGHT_FASTHEAL_ACTIONS                   = FIGHT_FASTHEAL + "actions";
 
-    private static final String FIGHT_GODMODE                            = FIGHT + "godmode.";
-    public static final String  FIGHT_GODMODE_CHECK                      = FIGHT_GODMODE + SUB_ACTIVE;
-    public static final String  FIGHT_GODMODE_LAGMINAGE                  = FIGHT_GODMODE + "min-age";
-    public static final String  FIGHT_GODMODE_LAGMAXAGE                  = FIGHT_GODMODE + "max-age";
-    public static final String  FIGHT_GODMODE_ACTIONS                    = FIGHT_GODMODE + "actions";
-
     private static final String FIGHT_NOSWING                            = FIGHT + "noswing.";
     public static final String  FIGHT_NOSWING_CHECK                      = FIGHT_NOSWING + SUB_ACTIVE;
     public static final String  FIGHT_NOSWING_ACTIONS                    = FIGHT_NOSWING + "actions";
@@ -833,6 +827,16 @@ public abstract class ConfPaths {
     public static final String  MOVING_MOREPACKETSVEHICLE_ACTIONS        = "checks.moving.morepacketsvehicle.actions";
 
     // Deprecated paths (just removed).
+    @Deprecated
+    private static final String FIGHT_GODMODE                            = FIGHT + "godmode.";
+    @Deprecated
+    public static final String  FIGHT_GODMODE_CHECK                      = FIGHT_GODMODE + SUB_ACTIVE;
+    @Deprecated
+    public static final String  FIGHT_GODMODE_LAGMINAGE                  = FIGHT_GODMODE + "min-age";
+    @Deprecated
+    public static final String  FIGHT_GODMODE_LAGMAXAGE                  = FIGHT_GODMODE + "max-age";
+    @Deprecated
+    public static final String  FIGHT_GODMODE_ACTIONS                    = FIGHT_GODMODE + "actions";
     @Deprecated
     public static final String  MOVING_CREATIVEFLY_EYTRA_STRICT          = MOVING_CREATIVEFLY_MODEL + "elytra.strict";
     @Deprecated

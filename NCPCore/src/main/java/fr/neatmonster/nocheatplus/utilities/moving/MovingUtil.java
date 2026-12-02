@@ -63,12 +63,7 @@ public class MovingUtil {
      */
     private static final Location useLoc = new Location(null, 0, 0, 0);
     private static final Location useLoc2 = new Location(null, 0, 0, 0);
-    //    /** Fast scan flags for 'mostly air'. */
-    //    private static final long FLAGS_SCAN_FOR_GROUND_OR_RESETCOND = 
-    //            BlockFlags.F_SOLID | BlockFlags.F_GROUND
-    //            | BlockFlags.F_LIQUID | BlockFlags.F_COBWEB
-    //            | BlockFlags.F_CLIMBABLE
-    //            ;
+   
 
 
     /**
@@ -302,29 +297,6 @@ public class MovingUtil {
             final PlayerMoveData lastMove = untrackedData.playerMoves.getFirstPastMove();
             return new Location(loc.getWorld(), lastMove.to.getX(), lastMove.to.getY(), lastMove.to.getZ(), loc.getYaw(), loc.getPitch());
         }
-    }
-
-
-    /**
-     * Convenience method for the case that the server has already reset the
-     * fall distance, e.g. with micro moves.
-     * 
-     * @param player
-     * @param fromY
-     * @param toY
-     * @param data
-     * @return
-     */
-    public static double getRealisticFallDistance(final Player player, final double fromY, final double toY, 
-                                                  final MovingData data, final IPlayerData pData) {
-        if (pData.isCheckActive(CheckType.MOVING_NOFALL, player)) {
-            // (NoFall will not be checked, if this method is called.)
-            if (data.noFallMaxY >= fromY) {
-                return Math.max(0.0, data.noFallMaxY - toY);
-            } 
-            return Math.max(0.0, fromY - toY); // Skip to avoid exploits: + player.getFallDistance()
-        } 
-        return (double) player.getFallDistance() + Math.max(0.0, fromY - toY);
     }
 
 

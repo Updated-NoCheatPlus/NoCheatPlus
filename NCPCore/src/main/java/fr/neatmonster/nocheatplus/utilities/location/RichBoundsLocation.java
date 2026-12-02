@@ -768,7 +768,6 @@ public class RichBoundsLocation implements IGetBukkitLocation, IGetBlockPosition
      * @return True, if the player is either in: liquid, climbable, webs, berry bushes, powder snow or in a bubble stream.
      */
     public boolean isResetCond() {
-        // NOTE: if optimizing, setYOnGround has to be kept in mind. 
         return isInLiquid() || isOnClimbable() || isInWeb() || isInBerryBush() || isInPowderSnow() || isInBubbleStream();
     }
 

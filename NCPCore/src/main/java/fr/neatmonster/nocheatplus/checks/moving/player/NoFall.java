@@ -525,11 +525,6 @@ public class NoFall extends Check {
         final double yDiff = toY - fromY;
         final double oldNFDist = data.noFallFallDistance;
         // Reset-cond is not touched by yOnGround.
-        // TODO: Distinguish water depth vs. fall distance ?
-        /*
-         * TODO: Account for flags instead (F_FALLDIST_ZERO and
-         * F_FALLDIST_HALF). Resetcond as trigger: if (resetFrom) { ...
-         */
         // TODO: Also handle from and to independently (rather fire twice than wait for next time).
         final boolean fromReset = from.resetCond;
         final boolean toReset = to.resetCond;

@@ -32,8 +32,7 @@ import fr.neatmonster.nocheatplus.players.DataManager;
 import fr.neatmonster.nocheatplus.players.IPlayerData;
 
 /**
- * Limit keep alive packet frequency, set lastKeepAliveTime (even if disabled,
- * in case fight.godmode is enabled).
+ * Limit keep alive packet frequency, set lastKeepAliveTime 
  * 
  * @author asofold
  *

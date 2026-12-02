@@ -53,10 +53,7 @@ public class FightConfig extends ACheckConfig {
     public final long fastHealInterval;
     public final long fastHealBuffer;
     public final ActionList fastHealActions;
-
-    public final long godModeLagMinAge;
-    public final long godModeLagMaxAge;
-    public final ActionList godModeActions;
+    
 
     public final ActionList noSwingActions;
 
@@ -128,10 +125,6 @@ public class FightConfig extends ACheckConfig {
         fastHealInterval = config.getLong(ConfPaths.FIGHT_FASTHEAL_INTERVAL);
         fastHealBuffer = config.getLong(ConfPaths.FIGHT_FASTHEAL_BUFFER);
         fastHealActions = config.getOptimizedActionList(ConfPaths.FIGHT_FASTHEAL_ACTIONS, Permissions.FIGHT_FASTHEAL);
-
-        godModeLagMinAge = config.getLong(ConfPaths.FIGHT_GODMODE_LAGMINAGE);
-        godModeLagMaxAge = config.getLong(ConfPaths.FIGHT_GODMODE_LAGMAXAGE);
-        godModeActions = config.getOptimizedActionList(ConfPaths.FIGHT_GODMODE_ACTIONS, Permissions.FIGHT_GODMODE);
 
         noSwingActions = config.getOptimizedActionList(ConfPaths.FIGHT_NOSWING_ACTIONS, Permissions.FIGHT_NOSWING);
         

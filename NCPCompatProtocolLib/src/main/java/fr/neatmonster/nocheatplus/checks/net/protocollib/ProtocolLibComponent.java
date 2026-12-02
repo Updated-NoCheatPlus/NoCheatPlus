@@ -132,8 +132,7 @@ public class ProtocolLibComponent implements IDisableListener, INotifyReload, Jo
             register("fr.neatmonster.nocheatplus.checks.net.protocollib.MovingFlying", plugin);
             register("fr.neatmonster.nocheatplus.checks.net.protocollib.OutgoingPosition", plugin);
         }
-        if (worldMan.isActiveAnywhere(CheckType.NET_KEEPALIVEFREQUENCY) || worldMan.isActiveAnywhere(CheckType.FIGHT_GODMODE)) {
-            // (Set lastKeepAlive if this or fight.godmode is enabled.)
+        if (worldMan.isActiveAnywhere(CheckType.NET_KEEPALIVEFREQUENCY)) {
             register("fr.neatmonster.nocheatplus.checks.net.protocollib.KeepAliveAdapter", plugin);
         }
         if (worldMan.isActiveAnywhere(CheckType.NET_SOUNDDISTANCE)) {
@@ -146,7 +145,7 @@ public class ProtocolLibComponent implements IDisableListener, INotifyReload, Jo
         }
         if (ServerVersion.isAtLeast("1.8")) {
         	// if (!BridgeMisc.hasIsUsingItemMethod()) {
-        	    register("fr.neatmonster.nocheatplus.checks.net.protocollib.UseItemAdapter", plugin);
+            register("fr.neatmonster.nocheatplus.checks.net.protocollib.UseItemAdapter", plugin);
         	// }
             register("fr.neatmonster.nocheatplus.checks.net.protocollib.VelocityAdapter", plugin);
         }

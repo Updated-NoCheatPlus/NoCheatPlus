@@ -38,7 +38,6 @@ public class FightData extends ACheckData implements IDataOnRemoveSubCheckData, 
     public double criticalVL;
     public double directionVL;
     public double fastHealVL;
-    public double godModeVL;
     public double noSwingVL;
     public double reachVL;
     public double visibleVL;
@@ -74,17 +73,8 @@ public class FightData extends ACheckData implements IDataOnRemoveSubCheckData, 
     public long fastHealBuffer = 0;
     /** Any kind of health regeneration. */
     public long regainHealthTime = 0;
-
-    // Data of the god mode check.
-    public int godModeHealthDecreaseTick = 0;
-    public double godModeHealth = 0.0;
-    public int lastDamageTick = 0;
-    public int lastNoDamageTicks = 0;
-    public int godModeAcc = 0;
-    public int godModeLastAge;
-    public long godModeLastTime;
-    public int godModeBuffer;
-
+    
+    
     // Data of the no swing check.
     public int noSwingCount = 0;
     public boolean exemptArmSwing = false;
@@ -121,15 +111,6 @@ public class FightData extends ACheckData implements IDataOnRemoveSubCheckData, 
                     fastHealRefTime = 0;
                     fastHealBuffer = 0;
                     regainHealthTime = 0;
-                    break;
-                case FIGHT_GODMODE:
-                    godModeVL = 0;
-                    godModeBuffer = 0;
-                    godModeAcc = 0;
-                    godModeLastTime = 0;
-                    godModeLastAge = 0;
-                    lastNoDamageTicks = 0; // Not sure here, possibly a shared thing.
-                    // godModeHealth / ...
                     break;
                 case FIGHT_CRITICAL:
                     criticalVL = 0;

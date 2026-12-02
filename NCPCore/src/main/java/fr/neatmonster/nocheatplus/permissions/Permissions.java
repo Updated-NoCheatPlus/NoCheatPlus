@@ -138,7 +138,6 @@ public class Permissions {
     public static final RegisteredPermission  FIGHT_CRITICAL               = add(FIGHT + ".critical");
     public static final RegisteredPermission  FIGHT_DIRECTION              = add(FIGHT + ".direction");
     public static final RegisteredPermission  FIGHT_FASTHEAL               = add(FIGHT + ".fastheal");
-    public static final RegisteredPermission  FIGHT_GODMODE                = add(FIGHT + ".godmode");
     public static final RegisteredPermission  FIGHT_NOSWING                = add(FIGHT + ".noswing");
     public static final RegisteredPermission  FIGHT_REACH                  = add(FIGHT + ".reach");
     public static final RegisteredPermission  FIGHT_SELFHIT                = add(FIGHT + ".selfhit");
