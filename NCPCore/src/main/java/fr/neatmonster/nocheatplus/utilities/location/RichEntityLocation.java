@@ -52,6 +52,7 @@ import fr.neatmonster.nocheatplus.utilities.map.BlockProperties;
 import fr.neatmonster.nocheatplus.utilities.math.MathUtil;
 import fr.neatmonster.nocheatplus.utilities.math.TrigUtil;
 import fr.neatmonster.nocheatplus.utilities.moving.Magic;
+import fr.neatmonster.nocheatplus.utilities.moving.MovingUtil;
 
 /**
  * A location with an entity with a lot of extra stuff.
@@ -207,7 +208,12 @@ public class RichEntityLocation extends RichBoundsLocation {
         final Material supportingBlock = getBlockType(supportingBlockPos.getX(), supportingBlockPos.getY(), supportingBlockPos.getZ());
         return supportingBlock == mat;
     }
-    
+
+    public BlockCoord getSupportedBlockPos() {
+        final IPlayerData pData = DataManager.getPlayerDataForEntity(entity, passengerUtil);
+        return SupportingBlockUtils.getOnPos(blockCache, getLocation(), pData == null ? null : pData.getSupportingBlockData(), (float)0.5000001D);
+    }
+
     /**
      * @return False, for 1.11 and lower clients jumping on beds.
      */
@@ -479,7 +485,7 @@ public class RichEntityLocation extends RichBoundsLocation {
         final MovingData data = pData.getGenericInstance(MovingData.class);
         final PlayerMoveData playerMove = data.playerMoves.getCurrentMove();
         final VehicleMoveData vehicleMove = data.vehicleMoves.getCurrentMove();
-        final double yDistance = entity instanceof Player ? playerMove.yDistance : vehicleMove.yDistance;
+        final double yDistance = entity instanceof Player ? playerMove.motionYAtStepOn : vehicleMove.yDistance;
         if (GenericVersion.isLowerThan(entity, "1.15")) {
             // This mechanic was introduced in 1.15 alongside honey blocks
             return false;
@@ -488,14 +494,21 @@ public class RichEntityLocation extends RichBoundsLocation {
             // Not sliding, clearly.
             return false;
         }
-        if (yDistance >= -Magic.DEFAULT_GRAVITY) {
-            // Minimum speed.
-            return false;
-        }
         // Let catch for root cause this time. Should be from CFly
         //collectBlockFlags(); // Do call here, else NPE for some places.
         if ((blockFlags & BlockFlags.F_STICKY) == 0) {
             return false;
+        }
+        if (GenericVersion.isAtLeast(entity, "1.21.2")) {
+            if (MovingUtil.getOldDeltaY(yDistance) >= -Magic.DEFAULT_GRAVITY) {
+                // Minimum speed.
+                return false;
+            }
+        } else {
+            if (yDistance >= -Magic.DEFAULT_GRAVITY) {
+                // Minimum speed.
+                return false;
+            }
         }
         // Finally, test for collision
         // (This is not pure vanilla logic, but seems to be replicate it well enough.)

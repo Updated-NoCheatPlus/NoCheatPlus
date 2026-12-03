@@ -603,4 +603,17 @@ public class MovingUtil {
         // (If no set back is set, should be checked before the actual check is run.)
         return null;
     }
+    /**
+     * Get the yDistance before basic air friction
+     */
+    public static double getOldDeltaY(final double yDistance) {
+        return yDistance / 0.98F + 0.08;
+    }
+
+    /**
+     * Get the yDistance after basic air friction
+     */
+    public static double getNewDeltaY(final double yDistance) {
+        return (yDistance - 0.08) * 0.98F;
+    }
 }

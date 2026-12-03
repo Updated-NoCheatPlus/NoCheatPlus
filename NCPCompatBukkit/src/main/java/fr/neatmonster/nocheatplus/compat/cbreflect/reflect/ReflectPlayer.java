@@ -14,16 +14,11 @@
  */
 package fr.neatmonster.nocheatplus.compat.cbreflect.reflect;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 import fr.neatmonster.nocheatplus.utilities.ReflectionUtil;
 
 public class ReflectPlayer extends ReflectLivingEntity {
-
-    // Not sure: Living/Human entity.
-    public final Field nmsDeathTicks;
-    public final Field nmsInvulnerableTicks;
 
     public final Method nmsGetAttributeInstance; // TODO: LivingEntity
 
@@ -33,10 +28,6 @@ public class ReflectPlayer extends ReflectLivingEntity {
 
     public ReflectPlayer(ReflectBase base, ReflectAxisAlignedBB reflectAxisAlignedBB, ReflectDamageSource damageSource, Class<?> obcClass, Class<?> nmsClass) throws ClassNotFoundException {
         super(base, reflectAxisAlignedBB, damageSource, obcClass, nmsClass);
-        // TODO: invulnerable etc.
-        // deathTicks
-        nmsDeathTicks = ReflectionUtil.getField(nmsClass, "deathTicks", int.class);
-        nmsInvulnerableTicks = ReflectionUtil.getField(nmsClass, "invulnerableTicks", int.class);
 
         Method method;
         try {

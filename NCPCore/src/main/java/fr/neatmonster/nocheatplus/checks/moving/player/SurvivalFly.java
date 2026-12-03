@@ -62,6 +62,7 @@ import fr.neatmonster.nocheatplus.compat.SchedulerHelper;
 import fr.neatmonster.nocheatplus.compat.blocks.changetracker.BlockChangeTracker;
 import fr.neatmonster.nocheatplus.compat.blocks.changetracker.BlockChangeTracker.Direction;
 import fr.neatmonster.nocheatplus.compat.versions.ClientVersion;
+import fr.neatmonster.nocheatplus.compat.versions.ServerVersion;
 import fr.neatmonster.nocheatplus.components.modifier.IAttributeAccess;
 import fr.neatmonster.nocheatplus.components.registry.event.IGenericInstanceHandle;
 import fr.neatmonster.nocheatplus.logging.Streams;
@@ -103,6 +104,11 @@ public class SurvivalFly extends Check {
      * to calculate horizontal speed with, also affects the vertical speed (See comment in {@link fr.neatmonster.nocheatplus.utilities.location.RichEntityLocation#getFlowForceVector(int, int, int, long)}.
      */
     private double verticalLiquidPushComponent = 0.0;
+    /**
+     * Motion is client base but fall damage calculation is server side, do set if server has SupportingBlock. 
+     * RichEntityLocation automatically decide to use SupportingBlock on client side.
+     */
+    private final static boolean isSupportingBlockPresent = ServerVersion.isAtLeast("1.20");
     
     
     public SurvivalFly() {
@@ -1159,7 +1165,7 @@ public class SurvivalFly extends Check {
             // TODO: Perhaps after this use collisionVector to store onGround? Also can not restore minecraft ground state with step and jump movement(like stairs)!
             Vector collisionVector = from.collide(new Vector(thisMove.xAllowedDistance, thisMove.yDistanceBeforeCollide, thisMove.zAllowedDistance), onGround, from.getBoundingBox());
             // Set the supporting block data.
-            if (pData.getClientVersion().isAtLeast(ClientVersion.V_1_20)) {
+            if (isSupportingBlockPresent) {
                 // This is called with setOnGroundWithMovement at the same time of setting the ground flag but before setting the horizontal collision flags.
                 // NOTE: here the bounding box of the TO location must be used.
                 pData.setSupportingBlockData(SupportingBlockUtils.checkSupportingBlock(to.getBlockCache(), player, pData.getSupportingBlockData(), new Vector(thisMove.xAllowedDistance, thisMove.yDistance, thisMove.zAllowedDistance), to.getBoundingBox(), thisMove.yDistanceBeforeCollide < 0.0 && thisMove.yDistanceBeforeCollide != collisionVector.getY()));
@@ -1410,7 +1416,7 @@ public class SurvivalFly extends Check {
                 if (!forceViolation) {
                     // Found a candidate to set in this move; these collisions are valid.
                     // Also set the supporting block.
-                    if (pData.getClientVersion().isAtLeast(ClientVersion.V_1_20)) {
+                    if (isSupportingBlockPresent) {
                         pData.setSupportingBlockData(SupportingBlockUtils.checkSupportingBlock(to.getBlockCache(), player, pData.getSupportingBlockData(), new Vector(xTheoreticalDistance[i], thisMove.yDistance, zTheoreticalDistance[i]), to.getBoundingBox(), collideY[i] && thisMove.yDistanceBeforeCollide < 0.0));
                     }
                     thisMove.collideX = collideX[i];
@@ -1468,7 +1474,7 @@ public class SurvivalFly extends Check {
                     isPredictable = false;
                     thisMove.edgeCornerResolved = true;
                     tags.add("edge_corner");
-                    if (pData.getClientVersion().isAtLeast(ClientVersion.V_1_20)) {
+                    if (isSupportingBlockPresent) {
                         pData.setSupportingBlockData(SupportingBlockUtils.checkSupportingBlock(to.getBlockCache(), player, pData.getSupportingBlockData(), new Vector(xTheoreticalDistance[i], thisMove.yDistance, zTheoreticalDistance[i]), to.getBoundingBox(), collideY[i] && thisMove.yDistanceBeforeCollide < 0.0));
                     }
                     thisMove.collideX = collideX[i];
@@ -1478,7 +1484,7 @@ public class SurvivalFly extends Check {
                 }
             }
             // Note: Always set no matter what, prevent desync
-            if (pData.getClientVersion().isAtLeast(ClientVersion.V_1_20)) {
+            if (isSupportingBlockPresent) {
                 pData.setSupportingBlockData(SupportingBlockUtils.checkSupportingBlock(to.getBlockCache(), player, pData.getSupportingBlockData(), new Vector(thisMove.xDistance, thisMove.yDistance, thisMove.zDistance), to.getBoundingBox(), from.isOnGround()));
             }
         }
@@ -1793,9 +1799,15 @@ public class SurvivalFly extends Check {
             break;
         case INSIDE_BLOCKS:
             if (from.isSlidingDown()) {
-                if (lastMove.yDistance < -Magic.SLIDE_START_AT_VERTICAL_MOTION_THRESHOLD) {
-                    thisMove.xAllowedDistance *= -Magic.SLIDE_SPEED_THROTTLE / lastMove.yDistance;
-                    thisMove.zAllowedDistance *= -Magic.SLIDE_SPEED_THROTTLE / lastMove.yDistance;
+                // NOTE: Beause the SLIME_STEP next INSIDE_BLOCKS from legacy to current versions, and vertical now done before horizontal. Use motionYAtStepOn!
+                if (pData.getClientVersion().isAtLeast(ClientVersion.V_1_21_2)) {
+                    if (MovingUtil.getOldDeltaY(thisMove.motionYAtStepOn) < -Magic.SLIDE_START_AT_VERTICAL_MOTION_THRESHOLD) {
+                        thisMove.xAllowedDistance *= -Magic.SLIDE_SPEED_THROTTLE / MovingUtil.getOldDeltaY(thisMove.motionYAtStepOn);
+                        thisMove.zAllowedDistance *= -Magic.SLIDE_SPEED_THROTTLE / MovingUtil.getOldDeltaY(thisMove.motionYAtStepOn);
+                    }
+                } else if (thisMove.motionYAtStepOn < -Magic.SLIDE_START_AT_VERTICAL_MOTION_THRESHOLD) {
+                    thisMove.xAllowedDistance *= -Magic.SLIDE_SPEED_THROTTLE / thisMove.motionYAtStepOn;
+                    thisMove.zAllowedDistance *= -Magic.SLIDE_SPEED_THROTTLE / thisMove.motionYAtStepOn;
                 }
             }
             break;
@@ -1910,7 +1922,9 @@ public class SurvivalFly extends Check {
         case INSIDE_BLOCKS:
             from.tryApplyBubbleColumnMotion(thisMove, yTheoreticalDistance);
             if (from.isSlidingDown()) {
-                configYAllowedDistance(thisMove, yTheoreticalDistance, -Magic.SLIDE_SPEED_THROTTLE, Operation.SET);
+                if (pData.getClientVersion().isAtLeast(ClientVersion.V_1_21_2)) {
+                    configYAllowedDistance(thisMove, yTheoreticalDistance, MovingUtil.getNewDeltaY(-Magic.SLIDE_SPEED_THROTTLE), Operation.SET);
+                } else configYAllowedDistance(thisMove, yTheoreticalDistance, -Magic.SLIDE_SPEED_THROTTLE, Operation.SET);
             }
             break;
         case CLIMBABLE_POST_MOVE:

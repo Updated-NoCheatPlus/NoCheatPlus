@@ -42,10 +42,9 @@ public class ReflectEntity extends ReflectGetHandleBase<Entity> {
 
     private final Method nmsDamageEntityNew;
 
-    @MostlyHarmless()
-    public final Method nmsclearActiveItem;
-
     public final boolean nmsDamageEntityInt;
+    
+    public final Field nmsInvulnerableTicks;
 
     public ReflectEntity(ReflectBase base, ReflectAxisAlignedBB reflectAxisAlignedBB, ReflectDamageSource damageSource) throws ClassNotFoundException {
         this(base, reflectAxisAlignedBB, damageSource, Class.forName(base.obcPackageName + ".entity.CraftEntity"), Class.forName(base.nmsPackageName + ".Entity"));
@@ -62,10 +61,10 @@ public class ReflectEntity extends ReflectGetHandleBase<Entity> {
 
         // dead
         nmsDead = ReflectionUtil.getField(nmsClass, "dead", boolean.class);
-
+        nmsInvulnerableTicks = null;//seekinvulnerableTimeField(nmsClass, int.class);
         // damageEntity(...)
         // boolean hurt(net.minecraft.world.damagesource.DamageSource,float) -> a
-        nmsDamageEntityNew = ReflectionUtil.getMethod(nmsClass, "a", new Class<?>[]{damageSource.nmsClass, float.class});
+        nmsDamageEntityNew = seekHurtMethod(nmsClass, new Class<?>[]{damageSource.nmsClass, float.class});
         nmsDamageEntity = nmsDamageEntityNew != null ? nmsDamageEntityNew : 
                           ReflectionUtil.getMethod(nmsClass, "damageEntity", 
                           new Class<?>[]{damageSource.nmsClass, float.class}, new Class<?>[]{damageSource.nmsClass, int.class});
@@ -74,7 +73,6 @@ public class ReflectEntity extends ReflectGetHandleBase<Entity> {
         } else {
             nmsDamageEntityInt = true; // Uncertain.
         }
-        nmsclearActiveItem = seekClearActiveItemMethod(nmsClass);
 
         // getBoundingBox
         if (reflectAxisAlignedBB == null) {
@@ -85,21 +83,21 @@ public class ReflectEntity extends ReflectGetHandleBase<Entity> {
         }
     }
 
-    private Method seekClearActiveItemMethod(Class<?> nmsClass) {
-        // void releaseUsingItem() -> fL (1.21.8 and possibly down to .4)
-        //                            fE(1.21.2-1.21.3)
-        //                            fw(1.21-1.21.1)
-        //                            fA(1.20.5-1.20.6)
-        //                            fs(1.20.4)
-        //                            fr(1.20.2)
-        //                            fn(1.20)
-        //                            fj(1.19-19.4)
-        //                            eR(???)
-        //                            clearActiveItem(1.13-???)
-        String[] methodname = {"fL", "fE", "fw", "fA", "fs", "fr", "fn", "fj", "eR", "clearActiveItem", "releaseUsingItem"};
-        for (String name : methodname) {
-            Method method = ReflectionUtil.getMethodNoArgs(nmsClass, name);
-            if (method != null) return method;
+    private Field seekinvulnerableTimeField(Class<?> nmsClass, Class<?> type) {
+        // Data: {legacy, 26, 1.15, 1.16.2, 1.17, 1.18, 1.18.2, 1.19.4, 1.20.2, 1.20.5, 1.21.2, 1.21.6, 1.21.9}
+        final String[] invulnerableTime = {"invulnerableTicks", "invulnerableTime", "Q", "P", "W", "X", "W", "ak", "al", "am", "aj", "aw", "ax"};
+        for (String name : invulnerableTime) {
+            Field invulnerableF = ReflectionUtil.getField(nmsClass, name, type);
+            if (invulnerableF != null) return invulnerableF;
+        }
+        return null;
+    }
+    
+    private Method seekHurtMethod(Class<?> clazz, Class<?>... arguments) {
+        final String[] methodName = {"a", "hurt"};
+        for (String name : methodName) {
+            Method meth = ReflectionUtil.getMethod(clazz, name, arguments);
+            if (meth != null) return meth;
         }
         return null;
     }

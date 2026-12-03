@@ -57,6 +57,7 @@ import fr.neatmonster.nocheatplus.players.DataManager;
 import fr.neatmonster.nocheatplus.players.IPlayerData;
 import fr.neatmonster.nocheatplus.utilities.ReflectionUtil;
 import fr.neatmonster.nocheatplus.utilities.TickTask;
+import fr.neatmonster.nocheatplus.utilities.ds.map.BlockCoord;
 import fr.neatmonster.nocheatplus.utilities.location.PlayerLocation;
 import fr.neatmonster.nocheatplus.utilities.map.BlockFlags;
 import fr.neatmonster.nocheatplus.utilities.map.MaterialUtil;
@@ -87,6 +88,7 @@ public class NoFall extends Check {
     private static final IGenericInstanceHandle<IAttributeAccess> attributeAccess = NCPAPIProvider.getNoCheatPlusAPI().getGenericInstanceHandle(IAttributeAccess.class);
     // If the server don't deal fall damage, so do NCP
     private final static boolean fallDistChange = ServerVersion.isAtLeast("1.21.11");
+    private final static boolean isSupportingBlockPresent = ServerVersion.isAtLeast("1.20");
     private final static boolean attributeAvailable = ServerVersion.isAtLeast("1.20.5");
     private final static boolean hayChange = ServerVersion.isAtLeast("1.9");
     private final static boolean bedChange = ServerVersion.isAtLeast("1.12");
@@ -338,7 +340,8 @@ public class NoFall extends Check {
      * @return Modified damage.
      */
     public static float applyBlockDamageMultiplier(final Player player, final PlayerLocation pLoc, final MovingData data, final IPlayerData pData) {
-        if (pData.getClientVersion().isAtLeast(ClientVersion.V_1_20)) {
+        if (isSupportingBlockPresent && pData.isCheckActive(CheckType.MOVING_SURVIVALFLY, player)) {
+            // TODO: Without SF, might do set SupportingBlock. Quite tricky, require quick calculation of yDistance if vertically collided, for onGround
             if (pLoc.isSupportedBy(BlockFlags.F_STICKY)) {
                 return 0.2f;
             }
@@ -348,7 +351,8 @@ public class NoFall extends Check {
             if (pLoc.isSupportedBy(Material.HAY_BLOCK)) {
                 return 0.2f;
             }
-            final Block block = player.getWorld().getBlockAt(pLoc.getBlockX(), pLoc.getBlockY(), pLoc.getBlockZ());
+            final BlockCoord blockPos = pLoc.getSupportedBlockPos();
+            final Block block = player.getWorld().getBlockAt(blockPos.getX(), blockPos.getY(), blockPos.getZ());
             if (block.getBlockData() instanceof PointedDripstone) {
                 PointedDripstone dripstone = (PointedDripstone) block.getBlockData();
                 boolean isStalagmite = dripstone.getThickness().equals(PointedDripstone.Thickness.TIP) && dripstone.getVerticalDirection().equals(BlockFace.UP);
@@ -406,7 +410,14 @@ public class NoFall extends Check {
             }
         }
         if (BridgeMisc.hasIsFrozen() && yDistance > 0.0) {
-            final Block fallenOnBlock = player.getWorld().getBlockAt(pLoc.getBlockX(), pLoc.getBlockY(), pLoc.getBlockZ());
+            final BlockCoord blockPos;
+            final IPlayerData pData = DataManager.getPlayerData(player);
+            if (isSupportingBlockPresent && pData.isCheckActive(CheckType.MOVING_SURVIVALFLY, player)) {
+                blockPos = pLoc.getSupportedBlockPos();
+            } else {
+                blockPos = new BlockCoord(pLoc.getBlockX(), pLoc.getBlockY(), pLoc.getBlockZ());
+            }
+            final Block fallenOnBlock = player.getWorld().getBlockAt(blockPos.getX(), blockPos.getY(), blockPos.getZ());
             if (fallenOnBlock.getBlockData() instanceof PointedDripstone) {
                 PointedDripstone dripstone = (PointedDripstone) fallenOnBlock.getBlockData();
                 boolean isStalagmite = dripstone.getThickness().equals(PointedDripstone.Thickness.TIP) && dripstone.getVerticalDirection().equals(BlockFace.UP);
