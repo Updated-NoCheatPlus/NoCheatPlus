@@ -31,15 +31,36 @@ import fr.neatmonster.nocheatplus.logging.Streams;
 import fr.neatmonster.nocheatplus.utilities.location.LocUtil;
 import fr.neatmonster.nocheatplus.utilities.map.BlockCache;
 
+/**
+ * Minecraft access implementation for older CraftBukkit servers, using
+ * reflection to reach server internals that the Bukkit API does not expose.
+ *
+ * <p>This class targets Minecraft 1.5 through 1.12.2. It extends the Bukkit
+ * implementation so each reflected operation can fall back to a public-API
+ * approximation when the expected internal member is unavailable. The
+ * constructor reports whether the detected server version is within the
+ * version range this compatibility layer was built and tested for; an
+ * out-of-range version does not by itself prevent initialization.</p>
+ *
+ * @see MCAccessBukkit
+ */
 public class MCAccessCBReflect extends MCAccessBukkit {
 
+    /** Version-specific accessors for CraftBukkit and Minecraft internals. */
     protected final ReflectHelper helper;
 
-    /** Generally supported Minecraft version (know for sure). */
+    /** Whether the detected Minecraft version is within the known support range. */
     protected final boolean knownSupportedVersion;
-    /** We know for sure that dealFallDamage will fire a damage event. */
-    protected final boolean dealFallDamageFiresAnEvent;  
+    /** Whether this version is expected to emit a damage event for fall damage. */
+    protected final boolean dealFallDamageFiresAnEvent;
 
+    /**
+     * Creates the reflective access layer and determines version-dependent
+     * assumptions.
+     *
+     * @throws ReflectFailureException if the required reflection helper cannot
+     *         be initialized
+     */
     public MCAccessCBReflect() throws ReflectFailureException {
         // TODO: Add unavailable stuff to features / missing (TBD).
         helper = new ReflectHelper();
@@ -88,6 +109,11 @@ public class MCAccessCBReflect extends MCAccessBukkit {
         }
     }
 
+    /**
+     * Checks the internal player state for the "zombie" condition: zero or
+     * less health while the server has not marked the player dead.
+     * Falls back to the Bukkit health check if reflection fails.
+     */
     @Override
     public boolean shouldBeZombie(Player player) {
         try {
@@ -100,6 +126,10 @@ public class MCAccessCBReflect extends MCAccessBukkit {
         }
     }
 
+    /**
+     * Marks the internal player handle dead and sets its death timer. If the
+     * internal fields cannot be accessed, uses the Bukkit-based approximation.
+     */
     @Override
     public void setDead(Player player, int deathTicks) {
         try {
@@ -112,6 +142,10 @@ public class MCAccessCBReflect extends MCAccessBukkit {
         }
     }
 
+    /**
+     * Reports whether this version is expected to fire a Bukkit damage event
+     * for fall damage, and whether the reflective damage method is available.
+     */
     @Override
     public AlmostBoolean dealFallDamageFiresAnEvent() {
         if (!dealFallDamageFiresAnEvent) {
@@ -120,6 +154,10 @@ public class MCAccessCBReflect extends MCAccessBukkit {
         return AlmostBoolean.match(this.helper.canDealFallDamage());
     }
 
+    /**
+     * Applies fall damage through the server's internal damage method where
+     * available; otherwise delegates to the Bukkit implementation.
+     */
     @Override
     public void dealFallDamage(final Player player, final double damage) {
         try {
@@ -131,6 +169,10 @@ public class MCAccessCBReflect extends MCAccessBukkit {
         }
     }
 
+    /**
+     * Reads the server's internal no-damage timer, falling back to the Bukkit
+     * approximation when that field is unavailable.
+     */
     @Override
     public int getInvulnerableTicks(final Player player) {
         try {
@@ -141,6 +183,10 @@ public class MCAccessCBReflect extends MCAccessBukkit {
         }
     }
 
+    /**
+     * Sets the server's internal no-damage timer, or uses the Bukkit fallback
+     * when reflection cannot access it.
+     */
     @Override
     public void setInvulnerableTicks(final Player player, final int ticks) {
         try {
@@ -151,6 +197,10 @@ public class MCAccessCBReflect extends MCAccessBukkit {
         }
     }
 
+    /**
+     * Queries the server's block solidity classification, using Bukkit's
+     * material property if the reflective query fails.
+     */
     @Override
     public AlmostBoolean isBlockSolid(final Material id) {
         try {
@@ -161,6 +211,10 @@ public class MCAccessCBReflect extends MCAccessBukkit {
         }
     }
 
+    /**
+     * Queries the server's block liquid classification, using the Bukkit
+     * implementation if the reflective query fails.
+     */
     @Override
     public AlmostBoolean isBlockLiquid(final Material id) {
         try {
@@ -171,6 +225,10 @@ public class MCAccessCBReflect extends MCAccessBukkit {
         }
     }
 
+    /**
+     * Returns the entity's server-side bounding-box height when Bukkit does
+     * not provide its own height API; otherwise uses the Bukkit implementation.
+     */
     @Override
     public double getHeight(Entity entity) {
         if (bukkitHasGetHeightAndGetWidth) {
@@ -184,6 +242,10 @@ public class MCAccessCBReflect extends MCAccessBukkit {
         }
     }
 
+    /**
+     * Returns the entity's server-side bounding-box width when Bukkit does
+     * not provide its own width API; otherwise uses the Bukkit implementation.
+     */
     @Override
     public double getWidth(Entity entity) {
         if (bukkitHasGetHeightAndGetWidth) {
@@ -197,6 +259,11 @@ public class MCAccessCBReflect extends MCAccessBukkit {
         }
     }
 
+    /**
+     * Checks player bounds for invalid coordinates or implausible vertical
+     * size. {@link AlmostBoolean#MAYBE} means reflection could not establish
+     * a definite result (or the bounds appear normal).
+     */
     @Override
     public AlmostBoolean isIllegalBounds(final Player player) {
         if (player.isDead()) {

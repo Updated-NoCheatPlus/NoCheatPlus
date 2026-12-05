@@ -27,19 +27,42 @@ import fr.neatmonster.nocheatplus.compat.cbreflect.reflect.ReflectBase;
 import fr.neatmonster.nocheatplus.compat.cbreflect.reflect.ReflectDamageSource;
 import fr.neatmonster.nocheatplus.compat.cbreflect.reflect.ReflectDamageSources;
 import fr.neatmonster.nocheatplus.compat.cbreflect.reflect.ReflectLivingEntity;
+import fr.neatmonster.nocheatplus.compat.versions.ServerVersion;
 import fr.neatmonster.nocheatplus.config.WorldConfigProvider;
 import fr.neatmonster.nocheatplus.utilities.ReflectionUtil;
 import fr.neatmonster.nocheatplus.utilities.map.BlockCache;
 import fr.neatmonster.nocheatplus.utilities.map.BlockFlags;
 import fr.neatmonster.nocheatplus.utilities.map.MaterialUtil;
 
+/**
+ * Bukkit access implementation for modern Minecraft servers (1.13+).
+ *
+ * <p>Besides the Bukkit-based behavior inherited from {@link MCAccessBukkit},
+ * this class builds per-material collision-shape models and supplies them to
+ * {@link BlockCacheBukkitModern}. Models account for blocks whose geometry
+ * varies by state, placement, neighbors, or consists of multiple boxes. A
+ * small set of player operations use reflection when compatible server
+ * internals are available; those operations retain Bukkit fallbacks.</p>
+ *
+ * <p>Call {@link #setupBlockProperties(WorldConfigProvider)} during
+ * compatibility initialization to register the material models and matching
+ * block flags before block caches are used.</p>
+ */
 public class MCAccessBukkitModern extends MCAccessBukkit {
 
+    /** Optional reflective access to version-dependent server internals. */
     protected ReflectBase reflectBase = null;
+    /** Reflective access to a direct damage-source constant, when available. */
     protected ReflectDamageSource reflectDamageSource = null;
+    /** Reflective access to newer damage-source registries, when available. */
     protected ReflectDamageSources reflectDamageSources = null;
+    /** Reflective access to internal living-entity methods and fields. */
     protected ReflectLivingEntity reflectLivingEntity = null;
+
+    /** Per-material collision models used by modern block caches. */
     protected final Map<Material, BukkitShapeModel> shapeModels = new HashMap<Material, BukkitShapeModel>();
+    
+    private static final boolean is26OrHigher = ServerVersion.isAtLeast("26.0");
 
     // Blocks that can be fetched automatically from the Bukkit API
     private static final BukkitShapeModel MODEL_AUTO_FETCH = new BukkitFetchableBounds();
@@ -140,11 +163,11 @@ public class MCAccessBukkitModern extends MCAccessBukkit {
         try {
             this.reflectBase = new ReflectBase();
             this.reflectDamageSource = new ReflectDamageSource(this.reflectBase);
-            this.reflectLivingEntity = new ReflectLivingEntity(this.reflectBase, null, this.reflectDamageSource);
+            this.reflectLivingEntity = new ReflectLivingEntity(this.reflectBase, null, this.reflectDamageSource, is26OrHigher);
             // Can be null
             this.reflectDamageSources = new ReflectDamageSources(this.reflectBase, this.reflectDamageSource);
         } 
-        catch (ClassNotFoundException ex) {}
+        catch (ClassNotFoundException ignored) {}
     }
 
     @Override
@@ -157,11 +180,32 @@ public class MCAccessBukkitModern extends MCAccessBukkit {
         return new BlockCacheBukkitModern(shapeModels);
     }
 
+    /**
+     * Associates a material with its collision model and marks it as explicitly
+     * handled, preventing the base class from applying its uncertain-shape
+     * fallback to that material.
+     *
+     * @param mat material to model
+     * @param model collision model for the material
+     */
     public void addModel(Material mat, BukkitShapeModel model) {
         processedBlocks.add(mat);
         shapeModels.put(mat, model);
     }
 
+    /**
+     * Registers collision models and block flags for the materials available
+     * on this server.
+     *
+     * <p>Models are grouped by how their shape is obtained: directly from the
+     * Bukkit API, from a reusable static/dynamic model, or from the block's
+     * flags (such as stairs and fences). Material lookups are bridged so the
+     * same setup can run across multiple server versions. The superclass
+     * handles any remaining materials conservatively.</p>
+     *
+     * @param worldConfigProvider provider required by the block-properties
+     *        setup contract
+     */
     @Override
     public void setupBlockProperties(final WorldConfigProvider<?> worldConfigProvider) {
         /*
@@ -198,8 +242,7 @@ public class MCAccessBukkitModern extends MCAccessBukkit {
             Material.CHORUS_FLOWER}) {
             processedBlocks.add(mat);
         }
-        for (final Material mat : BridgeMaterial.getAllBlocks(
-            "light", "glow_lichen", "big_dripleaf_stem")) {
+        for (final Material mat : BridgeMaterial.getAllBlocks("light", "glow_lichen", "big_dripleaf_stem")) {
             processedBlocks.add(mat);
         }
         
@@ -562,7 +605,6 @@ public class MCAccessBukkitModern extends MCAccessBukkit {
             // Fences.
             if (BlockFlags.hasAnyFlag(flags, BlockFlags.F_THICK_FENCE)) {
                 if (BlockFlags.hasAnyFlag(flags, BlockFlags.F_PASSABLE_X4)) {
-                    // TODO: Perhaps another model flag.
                     addModel(mat, MODEL_GATE);
                 }
                 else addModel(mat, MODEL_THICK_FENCE);
@@ -571,6 +613,10 @@ public class MCAccessBukkitModern extends MCAccessBukkit {
         super.setupBlockProperties(worldConfigProvider);
     }
 
+    /**
+     * Gets the server-side entity handle for a player, or {@code null} if the
+     * reflective CraftBukkit accessor is unavailable.
+     */
     private Object getHandle(Player player) {
         // TODO: CraftPlayer check (isAssignableFrom)?
         if (this.reflectLivingEntity == null || this.reflectLivingEntity.obcGetHandle == null) {
@@ -579,6 +625,10 @@ public class MCAccessBukkitModern extends MCAccessBukkit {
         return ReflectionUtil.invokeMethodNoArgs(this.reflectLivingEntity.obcGetHandle, player);
     }
 
+    /**
+     * Tests whether the internal entity damage method and at least one usable
+     * fall-damage source are available.
+     */
     private boolean canDealFallDamage() {
         return this.reflectLivingEntity != null && this.reflectLivingEntity.nmsDamageEntity != null 
                && (this.reflectDamageSource.nmsFALL != null || this.reflectDamageSources != null);
@@ -589,6 +639,12 @@ public class MCAccessBukkitModern extends MCAccessBukkit {
         return canDealFallDamage() ? AlmostBoolean.YES : AlmostBoolean.NO;
     }
 
+    /**
+     * Applies fall damage through the internal entity damage method so the
+     * server can process the normal damage event. If the required internals
+     * are unavailable, falls back to Bukkit damage; if the newer damage-source
+     * lookup fails, it disables that lookup to avoid repeating the failure.
+     */
     @Override
     public void dealFallDamage(Player player, double damage) {
         if (canDealFallDamage()) {
@@ -613,6 +669,11 @@ public class MCAccessBukkitModern extends MCAccessBukkit {
         else BridgeHealth.damage(player, damage);
     }
 
+    /**
+     * Clears the player's active item through the internal living-entity API.
+     *
+     * @return {@code true} if the internal operation was available and applied
+     */
     @Override
     public boolean resetActiveItem(Player player) {
         if (this.reflectLivingEntity != null && this.reflectLivingEntity.nmsclearActiveItem != null) {
@@ -623,5 +684,34 @@ public class MCAccessBukkitModern extends MCAccessBukkit {
             }
         }
         return false;
+    }
+    
+    /**
+     * Returns the internal no-damage timer, or a conservative maximum when
+     * that field is not available. When reflection yields no value, uses half
+     * of Bukkit's no-damage tick count as an approximation.
+     */
+    @Override
+    public int getInvulnerableTicks(Player player) {
+        if (this.reflectLivingEntity.nmsInvulnerableTicks == null) {
+            return Integer.MAX_VALUE;
+        }
+        Object handle = getHandle(player);
+        return ReflectionUtil.getInt(this.reflectLivingEntity.nmsInvulnerableTicks, handle, player.getNoDamageTicks() / 2);
+    }
+
+    /**
+     * Sets the internal no-damage timer when that field is available;
+     * otherwise leaves the player's timer unchanged.
+     */
+    @Override
+    public void setInvulnerableTicks(Player player, int ticks) {
+        if (this.reflectLivingEntity.nmsInvulnerableTicks == null) {
+            return;
+        }
+        Object handle = getHandle(player);
+        if (!ReflectionUtil.set(this.reflectLivingEntity.nmsInvulnerableTicks, handle, ticks)) {
+            // Do nothing.
+        }
     }
 }

@@ -46,7 +46,6 @@ import fr.neatmonster.nocheatplus.compat.*;
 import fr.neatmonster.nocheatplus.compat.bukkit.BridgeEnchant;
 import fr.neatmonster.nocheatplus.compat.bukkit.BridgeHealth;
 import fr.neatmonster.nocheatplus.compat.bukkit.BridgeMaterial;
-import fr.neatmonster.nocheatplus.compat.versions.ClientVersion;
 import fr.neatmonster.nocheatplus.compat.versions.ServerVersion;
 import fr.neatmonster.nocheatplus.components.modifier.IAttributeAccess;
 import fr.neatmonster.nocheatplus.components.registry.activation.Activation;
@@ -87,7 +86,7 @@ public class NoFall extends Check {
     private final boolean protocolLibPresent = new Activation().pluginExist("ProtocolLib").isAvailable();
     private static final IGenericInstanceHandle<IAttributeAccess> attributeAccess = NCPAPIProvider.getNoCheatPlusAPI().getGenericInstanceHandle(IAttributeAccess.class);
     // If the server don't deal fall damage, so do NCP
-    private final static boolean fallDistChange = ServerVersion.isAtLeast("1.21.11");
+    private final static boolean fallDistFloorChange = ServerVersion.isAtLeast("1.21.11");
     private final static boolean isSupportingBlockPresent = ServerVersion.isAtLeast("1.20");
     private final static boolean attributeAvailable = ServerVersion.isAtLeast("1.20.5");
     private final static boolean hayChange = ServerVersion.isAtLeast("1.9");
@@ -102,7 +101,7 @@ public class NoFall extends Check {
 
 
     public static double calculateFallPower(final double fallDistance, Player player) {
-        return fallDistance + (fallDistChange ? 1.0E-6D : 0D) - attributeAccess.getHandle().getSafeFallDistance(player);
+        return fallDistance + (fallDistFloorChange ? 1.0E-6D : 0D) - attributeAccess.getHandle().getSafeFallDistance(player);
     }
     
     /**
@@ -123,7 +122,7 @@ public class NoFall extends Check {
      * @return
      */
     public static double getFloorOrCeilDamage(final double fallDamage) {
-        return fallDistChange ? MathUtil.floor(fallDamage) : MathUtil.ceil(fallDamage);
+        return fallDistFloorChange ? MathUtil.floor(fallDamage) : MathUtil.ceil(fallDamage);
     }
     
     /**
@@ -136,7 +135,7 @@ public class NoFall extends Check {
      */
     public static double getDamage(final double fallDistance, final float baseMultiply, Player player) {
         final double baseResult = calculateFallPower(fallDistance, player) * baseMultiply * attributeAccess.getHandle().getFallDamageMultiplier(player);
-        return fallDistChange ? MathUtil.floor(baseResult) : MathUtil.ceil(baseResult);
+        return fallDistFloorChange ? MathUtil.floor(baseResult) : MathUtil.ceil(baseResult);
     }
 
 
@@ -161,7 +160,7 @@ public class NoFall extends Check {
                                 final boolean reallyOnGround, final MovingData data, final MovingConfig cc,
                                 final IPlayerData pData) {
         // Get the fall distance and modify it accordingly to the fallen on block (currently only related to pointed dripstone)
-        double fallDist = getAndRunFallDistanceDependentTasks(player, y, previousSetBackY, pLoc, data);
+        double fallDist = getFinalFallDistance(player, y, previousSetBackY, pLoc, data);
         // Calculate damage and apply all possible modifiers.
         double maxDamage = getDamage(fallDist, applyBlockDamageMultiplier(player, pLoc, data, pData), player);
         maxDamage = applyFeatherFalling(player, maxDamage, mcAccess.getHandle().dealFallDamageFiresAnEvent().decide());
@@ -193,7 +192,7 @@ public class NoFall extends Check {
      * (I.e.: altering the block the player fell on (farmland, turtle eggs) or modify the fall-distance (stalagmites))
      * @param pLoc 
      */
-    private double getAndRunFallDistanceDependentTasks(final Player player, double y, double previousSetBackY, PlayerLocation pLoc, final MovingData data) {
+    private double getFinalFallDistance(final Player player, double y, double previousSetBackY, PlayerLocation pLoc, final MovingData data) {
         // Base fall-distance
         double fallDist = getApplicableFallHeight(player, y, previousSetBackY, pLoc, data);
         Block block = player.getWorld().getBlockAt(pLoc.getBlockX(), pLoc.getBlockY(), pLoc.getBlockZ());
@@ -399,17 +398,17 @@ public class NoFall extends Check {
      * @return
      */
     private static double getApplicableFallHeight(final Player player, final double y, final double previousSetBackY, final PlayerLocation pLoc, final MovingData data) {
-        final double yDistance = Math.max(data.noFallMaxY - y, data.noFallFallDistance);
-        if (yDistance > 0.0 && !attributeAvailable && data.jumpAmplifier > 0.0 && previousSetBackY != Double.NEGATIVE_INFINITY) {
+        final double height = Math.max(data.noFallMaxY - y, data.noFallFallDistance);
+        if (height > 0.0 && !attributeAvailable && data.jumpAmplifier > 0.0 && previousSetBackY != Double.NEGATIVE_INFINITY) {
             // Fall height counts below previous set-back-y.
             // TODO: Likely updating the amplifier after lift-off doesn't make sense.
             // TODO: In case of velocity... skip too / calculate max exempt height?
             final double correction = data.noFallMaxY - previousSetBackY;
             if (correction > 0.0) {
-                return Math.max(0.0, yDistance - correction);
+                return Math.max(0.0, height - correction);
             }
         }
-        if (BridgeMisc.hasIsFrozen() && yDistance > 0.0) {
+        if (BridgeMisc.hasIsFrozen() && height > 0.0) {
             final BlockCoord blockPos;
             final IPlayerData pData = DataManager.getPlayerData(player);
             if (isSupportingBlockPresent && pData.isCheckActive(CheckType.MOVING_SURVIVALFLY, player)) {
@@ -423,11 +422,11 @@ public class NoFall extends Check {
                 boolean isStalagmite = dripstone.getThickness().equals(PointedDripstone.Thickness.TIP) && dripstone.getVerticalDirection().equals(BlockFace.UP);
                 if (isStalagmite) {
                     // Source of the formula: PointedDripstoneBlock.java -> fallOn() -> calculateFallDamage()
-                    return yDistance + (fallDistChange ? 2.5D : 2D); // Since 1.21.11 they switched to floor the dmg, so they added +0.5 in stalagmite in height so the floor doesn’t 0 out the damage. So we need to add +0.5 to the height as well.
+                    return height + (fallDistFloorChange ? 2.5D : 2D); // Since 1.21.11 they switched to floor the dmg, so they added +0.5 in stalagmite in height so the floor doesn’t 0 out the damage. So we need to add +0.5 to the height as well.
                 }
             }
         }
-        return yDistance;
+        return height;
     }
 
 

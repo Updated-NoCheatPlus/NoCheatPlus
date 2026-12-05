@@ -37,7 +37,12 @@ import fr.neatmonster.nocheatplus.utilities.math.TrigUtil;
 /**
  * A check used to verify if the player isn't using a forcefield in order to attack multiple entities at the same time.
  * 
- * Thanks @asofold for the original idea!
+ * Thanks @asofold for the original idea!<br>
+ * 
+ * TODO: Another candidate for removal. This check has never been effective ever since it was introduced; not even against what it was originally intended to catch (forcefields)
+ * Besides the obviously wrong name (Angle), two of its components (switchspeed-yaw) overlap with yawrate which is much more reliable.
+ * It is completely unaware of different combat styles, making it throw false positives with mob grinders and 2v1 combat,
+ * as none of the characteristics that angle checks is exclusive to KillAura, in the end.
  */
 public class Angle extends Check {
   

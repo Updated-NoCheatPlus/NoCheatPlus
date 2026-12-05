@@ -19,6 +19,7 @@ import java.lang.reflect.Method;
 
 import org.bukkit.entity.Entity;
 
+import fr.neatmonster.nocheatplus.compat.versions.ServerVersion;
 import fr.neatmonster.nocheatplus.utilities.ReflectionUtil;
 
 /**
@@ -53,51 +54,108 @@ public class ReflectEntity extends ReflectGetHandleBase<Entity> {
     public ReflectEntity(ReflectBase base, ReflectAxisAlignedBB reflectAxisAlignedBB, ReflectDamageSource damageSource, Class<?> obcClass, Class<?> nmsClass) throws ClassNotFoundException {
         // base
         super(base, obcClass, nmsClass);
-
         // width, length (height)
         nmsWidth = ReflectionUtil.getField(nmsClass, "width", float.class);
         nmsLength = ReflectionUtil.getField(nmsClass, "length", float.class);
         nmsHeight = ReflectionUtil.getField(nmsClass, "height", float.class); // Rather old CB around 1.6.
-
         // dead
         nmsDead = ReflectionUtil.getField(nmsClass, "dead", boolean.class);
-        nmsInvulnerableTicks = null;//seekinvulnerableTimeField(nmsClass, int.class);
+        nmsInvulnerableTicks = seekinvulnerableTimeField(nmsClass, int.class);
         // damageEntity(...)
         // boolean hurt(net.minecraft.world.damagesource.DamageSource,float) -> a
         nmsDamageEntityNew = seekHurtMethod(nmsClass, new Class<?>[]{damageSource.nmsClass, float.class});
         nmsDamageEntity = nmsDamageEntityNew != null ? nmsDamageEntityNew : 
-                          ReflectionUtil.getMethod(nmsClass, "damageEntity", 
-                          new Class<?>[]{damageSource.nmsClass, float.class}, new Class<?>[]{damageSource.nmsClass, int.class});
-        if (nmsDamageEntity != null) {
-            nmsDamageEntityInt = nmsDamageEntity.getParameterTypes()[1] == int.class;
-        } else {
-            nmsDamageEntityInt = true; // Uncertain.
-        }
-
-        // getBoundingBox
-        if (reflectAxisAlignedBB == null) {
-            this.nmsGetBoundingBox = null;
-        }
-        else {
-            this.nmsGetBoundingBox = ReflectionUtil.getMethodNoArgs(nmsClass, "getBoundingBox", reflectAxisAlignedBB.nmsClass);
-        }
+                                                       ReflectionUtil.getMethod(nmsClass, "damageEntity", new Class<?>[]{damageSource.nmsClass, float.class}, new Class<?>[]{damageSource.nmsClass, int.class});
+        nmsDamageEntityInt = nmsDamageEntity == null || nmsDamageEntity.getParameterTypes()[1] == int.class; // Uncertain.
+        this.nmsGetBoundingBox = reflectAxisAlignedBB == null ? null : ReflectionUtil.getMethodNoArgs(nmsClass, "getBoundingBox", reflectAxisAlignedBB.nmsClass);
+        
     }
 
     private Field seekinvulnerableTimeField(Class<?> nmsClass, Class<?> type) {
-        // Data: {legacy, 26, 1.15, 1.16.2, 1.17, 1.18, 1.18.2, 1.19.4, 1.20.2, 1.20.5, 1.21.2, 1.21.6, 1.21.9}
-        final String[] invulnerableTime = {"invulnerableTicks", "invulnerableTime", "Q", "P", "W", "X", "W", "ak", "al", "am", "aj", "aw", "ax"};
-        for (String name : invulnerableTime) {
-            Field invulnerableF = ReflectionUtil.getField(nmsClass, name, type);
-            if (invulnerableF != null) return invulnerableF;
+        /* Data: {
+        legacy=invulnerableTicks, 
+        26=invulnerableTime, 
+        1.15=Q, 
+        1.16.2=P, 
+        1.17=W, 
+        1.18=X, 
+        1.18.2=W, 
+        1.19.4=ak, 
+        1.20.2=al, 
+        1.20.5=am, 
+        1.21.2=aj, 
+        1.21.6=aw, 
+        1.21.9=ax} */
+        if (ServerVersion.isMinecraftVersionUnknown()) {
+            // Safeguard.
+            // TODO: Assume legacy perhaps?
+            return null;
         }
+        if (ReflectionUtil.getField(nmsClass, "invulnerableDuration", type) != null) {
+            // Odd one out: in the official 1.21.11 mapping it's actually invulnerableTime, but somehow the field dump we got from the server is invulnerableDuration.
+            return ReflectionUtil.getField(nmsClass, "invulnerableDuration", type);
+        }
+        if (ServerVersion.isLowerThan("1.15")) {
+            // Legacy (but starting from when? from 1.6 till 1.15?)
+            return ReflectionUtil.getField(nmsClass, "invulnerableTicks", type);
+        }
+        if (ServerVersion.isAtLeast("1.15") && ServerVersion.isLowerThan("1.16.2")) {
+            // 1.15.x up to 1.16.1
+            return ReflectionUtil.getField(nmsClass, "Q", type);
+        }
+        if (ServerVersion.isAtLeast("1.16.2") && ServerVersion.isLowerThan("1.17")) {
+            // 1.16.2 up to 1.16.5
+            return ReflectionUtil.getField(nmsClass, "P", type);
+        }
+        if (ServerVersion.isAtLeast("1.17") && ServerVersion.isLowerThan("1.18")) {
+            // 1.17 up to 1.17.1
+            return ReflectionUtil.getField(nmsClass, "W", type);
+        }
+        if (ServerVersion.isAtLeast("1.18") && ServerVersion.isLowerThan("1.18.2")) {
+            // 1.18 up to 1.18.1
+            return ReflectionUtil.getField(nmsClass, "X", type);
+        }
+        if (ServerVersion.isAtLeast("1.18.2") && ServerVersion.isLowerThan("1.19.4")) {
+            // 1.18.2 up to 1.19.3
+            return ReflectionUtil.getField(nmsClass, "W", type);
+        }
+        if (ServerVersion.isAtLeast("1.19.4") && ServerVersion.isLowerThan("1.20.2")) {
+            // 1.19.4 up to 1.20.1
+            return ReflectionUtil.getField(nmsClass, "ak", type);
+        }
+        if (ServerVersion.isAtLeast("1.20.2") && ServerVersion.isLowerThan("1.20.5")) {
+            // 1.20.2 up to 1.20.4
+            return ReflectionUtil.getField(nmsClass, "al", type);
+        }
+        if (ServerVersion.isAtLeast("1.20.5") && ServerVersion.isLowerThan("1.21.2")) {
+            // 1.20.5 up to 1.21.1
+            return ReflectionUtil.getField(nmsClass, "am", type);
+        }
+        if (ServerVersion.isAtLeast("1.21.2") && ServerVersion.isLowerThan("1.21.6")) {
+            // 1.21.2 up to 1.21.5
+            return ReflectionUtil.getField(nmsClass, "aj", type);
+        }
+        if (ServerVersion.isAtLeast("1.21.6") && ServerVersion.isLowerThan("1.21.9")) {
+            // 1.21.6 up to 1.21.8
+            return ReflectionUtil.getField(nmsClass, "aw", type);
+        }
+        if (ServerVersion.isAtLeast("1.21.9") && ServerVersion.isLowerThan("26.0")) {
+            // 1.21.9 up to 1.21.11
+            return ReflectionUtil.getField(nmsClass, "ax", type);
+        }
+        if (ServerVersion.isAtLeast("26.0")) {
+            // Modern - no obfuscation.
+            return ReflectionUtil.getField(nmsClass, "invulnerableTime", type);
+        }
+        // No match
         return null;
     }
     
     private Method seekHurtMethod(Class<?> clazz, Class<?>... arguments) {
         final String[] methodName = {"a", "hurt"};
         for (String name : methodName) {
-            Method meth = ReflectionUtil.getMethod(clazz, name, arguments);
-            if (meth != null) return meth;
+            Method method = ReflectionUtil.getMethod(clazz, name, arguments);
+            if (method != null) return method;
         }
         return null;
     }

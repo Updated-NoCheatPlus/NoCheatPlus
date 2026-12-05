@@ -41,18 +41,34 @@ import fr.neatmonster.nocheatplus.utilities.map.BlockFlags;
 import fr.neatmonster.nocheatplus.utilities.map.BlockProperties;
 import fr.neatmonster.nocheatplus.utilities.map.MaterialUtil;
 
+/**
+ * Baseline Minecraft access implementation using only the Bukkit API.
+ *
+ * <p>This class supplies the common compatibility behavior used by the Bukkit
+ * access implementations: block/entity queries, damage and player-state
+ * approximations, and conservative answers when Bukkit does not expose enough
+ * information. In particular, {@link AlmostBoolean#MAYBE} represents an
+ * unknown result rather than a definite negative. Older servers without
+ * Bukkit's entity dimension methods use legacy width estimates.</p>
+ *
+ * @see MCAccessBukkit
+ * @see MCAccessBukkitModern
+ */
 public class MCAccessBukkitBase implements MCAccess {
 
-    // private AlmostBoolean entityPlayerAvailable = AlmostBoolean.MAYBE;
+    /** Whether the Bukkit API provides entity height and width methods. */
     protected final boolean bukkitHasGetHeightAndGetWidth;
 
     /**
-     * Fill in already initialized blocks, to return false for guessItchyBlock.
+     * Blocks whose collision geometry is already modeled or otherwise handled.
+     * These can be excluded from the conservative "itchy block" fallback.
      */
     protected final Set<Material> processedBlocks = new LinkedHashSet<Material>();
 
     /**
-     * Constructor to let it fail.
+     * Initializes API capability flags and exercises the material-query path.
+     * The constructor is allowed to fail if the required Bukkit APIs cannot be
+     * used, so callers can select another compatibility implementation.
      */
     public MCAccessBukkitBase() {
         // TODO: Add more that might fail if not supported ?
@@ -68,6 +84,18 @@ public class MCAccessBukkitBase implements MCAccess {
         return !mat.isOccluding() || !mat.isSolid() || mat.isTransparent();
     }
 
+    /**
+     * Makes a conservative estimate of whether a block's collision shape is
+     * too irregular or uncertain for the default passability logic.
+     *
+     * <p>Known/processed blocks, air, liquids, and blocks with fully modeled
+     * solid bounds are not considered itchy. Partially passable blocks that
+     * may still support movement are treated as itchy so callers can avoid
+     * falsely rejecting movement through or over them.</p>
+     *
+     * @param mat block material to classify
+     * @return {@code true} if the block needs special passability handling
+     */
     protected boolean guessItchyBlock(final Material mat) {
         // General considerations first.
         if (processedBlocks.contains(mat)
@@ -115,7 +143,7 @@ public class MCAccessBukkitBase implements MCAccess {
     public String getMCVersion() {
         // Bukkit API. Versions lower than MC 1.13 have their own module.
         // TODO: maybe output something else.
-        return "1.13-1.20"; // uh oh
+        return "1.13-1.20"; 
     }
 
     @Override
@@ -169,6 +197,13 @@ public class MCAccessBukkitBase implements MCAccess {
         }
     }
 
+    /**
+     * Estimates entity width from legacy Minecraft dimensions for server APIs
+     * that do not expose {@code Entity#getWidth()}.
+     *
+     * @param entity entity to measure
+     * @return estimated width in blocks
+     */
     private final double legacyGetWidth(final Entity entity) {
         // TODO: Make readable from file for defaults + register individual getters where appropriate.
         // TODO: For height too. [Automatize most by spawning + checking?]
