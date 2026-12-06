@@ -85,8 +85,6 @@ permissions:
         default: false
     nocheatplus.checks.combined.improbable.silent:
         default: false
-    nocheatplus.checks.fight.angle.silent:
-        default: false
     nocheatplus.checks.fight.critical.silent:
         default: false
     nocheatplus.checks.fight.direction.silent:
@@ -223,8 +221,6 @@ permissions:
             nocheatplus.checks.fight:
                 description: Allow the player to bypass all Fight checks.
                 children:
-                    nocheatplus.checks.fight.angle:
-                        description: Allow the player to bypass the Angle check.
                     nocheatplus.checks.fight.critical:
                         description: Allow the player to bypass the Critical check.
                     nocheatplus.checks.fight.direction:

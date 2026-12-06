@@ -332,13 +332,6 @@ public class DefaultConfig extends ConfigFile {
         set(ConfPaths.FIGHT_KNOCKBACKVELOCITY, "default", 154);
         // YawRate activation flag
         set(ConfPaths.FIGHT_YAWRATE_CHECK, true, 154); 
-        // Angle
-        set(ConfPaths.FIGHT_ANGLE_CHECK, "default", 154);
-        set(ConfPaths.FIGHT_ANGLE_THRESHOLD_MOVE, 100, 154);
-        set(ConfPaths.FIGHT_ANGLE_THRESHOLD_TIME, 150, 154); 
-        set(ConfPaths.FIGHT_ANGLE_THRESHOLD_YAW, 60, 154); 
-        set(ConfPaths.FIGHT_ANGLE_THRESHOLD_SWITCH, 50, 1153);
-        set(ConfPaths.FIGHT_ANGLE_ACTIONS, "cancel vl>100 log:angle:6:5:i cancel vl>800 log:angle:0:20:if cancel", 154);
         // Critical
         set(ConfPaths.FIGHT_CRITICAL_CHECK, "default", 154);
         set(ConfPaths.FIGHT_CRITICAL_ACTIONS, "cancel vl>5 cancel log:critical:6:10:i vl>60 cancel log:critical:0:5:icf cmd:clearcritical:0:5 cmdc:kickcritical:0:2", 1153);
@@ -587,7 +580,6 @@ public class DefaultConfig extends ConfigFile {
         final String clear = "ncp removeplayer [player] ";
         final String kick = "ncp kick [player] &c&l(!)&7 ";
         set(ConfPaths.STRINGS + ".against", start + "tried to place a block against liquid blocks or air as if they were solid" + end, 154);
-        set(ConfPaths.STRINGS + ".angle", start + "potentially tried to hit multiple entities at the same time (Tags: &6[tags]&7)" + end, 154);
         set(ConfPaths.STRINGS + ".attackfrequency", start + "seems to be using an autoclicker (Clicks: &6[packets]&7/LimitPerTime-frame: &6[limit]&7, &6[tags]&7)" + end, 154);
         set(ConfPaths.STRINGS + ".bautosign", start + "tried to use the autosign hack (Subcheck: &6[tags]&7)" + end, 154);
         set(ConfPaths.STRINGS + ".bbfrequency", start + "tried to break too many blocks at once" + end, 154);

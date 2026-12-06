@@ -15,8 +15,6 @@
 package fr.neatmonster.nocheatplus.checks.fight;
 
 import java.util.Collection;
-import java.util.LinkedList;
-
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 
@@ -34,7 +32,6 @@ import fr.neatmonster.nocheatplus.utilities.ds.count.ActionFrequency;
 public class FightData extends ACheckData implements IDataOnRemoveSubCheckData, IDataOnWorldChange {
 
     // Violation levels.
-    public double angleVL;
     public double criticalVL;
     public double directionVL;
     public double fastHealVL;
@@ -63,9 +60,6 @@ public class FightData extends ACheckData implements IDataOnRemoveSubCheckData, 
     public int lastExplosionDamageTick = -1;
     /** Last explosion damaged entity (id). */
     public int lastExplosionEntityId = Integer.MAX_VALUE;
-
-    // Data of the angle check.
-    public LinkedList<Angle.AttackLocation> angleHits = new LinkedList<Angle.AttackLocation>();
 
     // Data of the FastHeal check.
     public long fastHealRefTime = 0;
@@ -102,10 +96,6 @@ public class FightData extends ACheckData implements IDataOnRemoveSubCheckData, 
                     reachVL = 0;
                     reachMod = 1.0;
                     break;
-                case FIGHT_ANGLE:
-                    angleVL = 0;
-                    angleHits.clear();
-                    break;
                 case FIGHT_FASTHEAL:
                     fastHealVL = 0;
                     fastHealRefTime = 0;
@@ -136,7 +126,6 @@ public class FightData extends ACheckData implements IDataOnRemoveSubCheckData, 
 
     @Override
     public boolean dataOnWorldChange(Player player, IPlayerData pData, World previousWorld, World newWorld) {
-        angleHits.clear();
         lastAttackedX = Double.MAX_VALUE;
         lastAttackTick = 0;
         lastWorld = "";

@@ -469,15 +469,6 @@ public abstract class ConfPaths {
 	public static final String  FIGHT_MAXLOOPLETENCYTICKS                = FIGHT + "max-loop-latency-ticks";
     public static final String  FIGHT_KNOCKBACKVELOCITY                  = FIGHT + "knockback-velocity";
 
-    private static final String FIGHT_ANGLE                              = FIGHT + "angle.";
-    public static final String  FIGHT_ANGLE_CHECK                        = FIGHT_ANGLE + SUB_ACTIVE;
-    public static final String  FIGHT_ANGLE_THRESHOLD                    = FIGHT_ANGLE + "threshold.";
-    public static final String  FIGHT_ANGLE_THRESHOLD_MOVE               = FIGHT_ANGLE_THRESHOLD + "avg-move";
-    public static final String  FIGHT_ANGLE_THRESHOLD_TIME               = FIGHT_ANGLE_THRESHOLD + "avg-time";
-    public static final String  FIGHT_ANGLE_THRESHOLD_YAW                = FIGHT_ANGLE_THRESHOLD + "avg-yaw";
-    public static final String  FIGHT_ANGLE_THRESHOLD_SWITCH             = FIGHT_ANGLE_THRESHOLD + "avg-switch";
-    public static final String  FIGHT_ANGLE_ACTIONS                      = FIGHT_ANGLE + "actions";
-    
     private static final String FIGHT_CRITICAL                           = FIGHT + "critical.";
     public static final String  FIGHT_CRITICAL_CHECK                     = FIGHT_CRITICAL + SUB_ACTIVE;
     public static final String  FIGHT_CRITICAL_ACTIONS                   = FIGHT_CRITICAL + "actions";

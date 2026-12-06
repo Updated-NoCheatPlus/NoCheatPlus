@@ -68,7 +68,6 @@ public enum CheckType {
     COMBINED_YAWRATE(CheckTypeType.CHECK, COMBINED),
 
     FIGHT(CheckTypeType.CHECK, CheckType.ALL, Permissions.FIGHT),
-    FIGHT_ANGLE(CheckTypeType.CHECK, FIGHT, Permissions.FIGHT_ANGLE),
     FIGHT_CRITICAL(CheckTypeType.CHECK, FIGHT, Permissions.FIGHT_CRITICAL),
     FIGHT_DIRECTION(CheckTypeType.CHECK, FIGHT, Permissions.FIGHT_DIRECTION),
     FIGHT_FASTHEAL(CheckTypeType.CHECK, FIGHT, Permissions.FIGHT_FASTHEAL),

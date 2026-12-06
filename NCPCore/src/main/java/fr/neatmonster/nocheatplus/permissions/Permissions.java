@@ -134,7 +134,6 @@ public class Permissions {
     public static final RegisteredPermission  COMBINED_IMPROBABLE          = add(COMBINED + ".improbable");
 
     public static final RegisteredPermission  FIGHT                        = add(CHECKS + ".fight");
-    public static final RegisteredPermission  FIGHT_ANGLE                  = add(FIGHT + ".angle");
     public static final RegisteredPermission  FIGHT_CRITICAL               = add(FIGHT + ".critical");
     public static final RegisteredPermission  FIGHT_DIRECTION              = add(FIGHT + ".direction");
     public static final RegisteredPermission  FIGHT_FASTHEAL               = add(FIGHT + ".fastheal");

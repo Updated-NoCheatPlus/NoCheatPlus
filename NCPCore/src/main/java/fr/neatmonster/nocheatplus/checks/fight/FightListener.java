@@ -37,7 +37,6 @@ import org.bukkit.inventory.ItemStack;
 import fr.neatmonster.nocheatplus.NCPAPIProvider;
 import fr.neatmonster.nocheatplus.checks.CheckListener;
 import fr.neatmonster.nocheatplus.checks.CheckType;
-import fr.neatmonster.nocheatplus.checks.combined.Combined;
 import fr.neatmonster.nocheatplus.checks.combined.Improbable;
 import fr.neatmonster.nocheatplus.checks.inventory.InventoryData;
 import fr.neatmonster.nocheatplus.checks.moving.MovingConfig;
@@ -82,9 +81,6 @@ import fr.neatmonster.nocheatplus.worlds.WorldFactoryArgument;
  * @see FightEvent
  */
 public class FightListener extends CheckListener implements JoinLeaveListener{
-
-    /** The angle check. */
-    private final Angle angle = addCheck(new Angle());
 
     /** The critical check. */
     private final Critical critical = addCheck(new Critical());
@@ -354,29 +350,6 @@ public class FightListener extends CheckListener implements JoinLeaveListener{
             }
         }
 
-        // Check angle with allowed window.
-        // The "fast turning" checks are checked in any case because they accumulate data.
-        // Improbable yaw changing: Moving events might be missing up to a ten degrees change.
-        // TODO: Actual angle needs to be related to the best matching trace element(s) (loop checks).
-        // TODO: Work into this somehow attacking the same aim and/or similar aim position (not cancel then).
-        // TODO: Revise, use own trace.
-        // TODO: Should we drop this check? Reasons being:
-        //       1) It doesn't do much at all against killauras or even multiauras;
-        //       2) Throws a lot of false positives with mob grinders and with ping-poing hitting players;
-        //       3) Switchspeed and yaw changes are already monitored by Yawrate... (Redundancy);
-        if (angle.isEnabled(player, pData)) {
-            if (Combined.checkYawRate(player, loc.getYaw(), now, worldName, pData.isCheckActive(CheckType.COMBINED_YAWRATE, player), pData)) {
-                // (Check or just feed).
-                cancelled = true;
-            }
-            // Angle check.
-            if (!cancelled && angle.check(player, loc, damaged, worldChanged, data, cc, pData)) {
-                if (!cancelled && debug) {
-                    debug(player, "FIGHT_ANGLE cancel without yawrate cancel.");
-                }
-                cancelled = true;
-            }
-        }
 
         // Set values.
         data.lastWorld = worldName;
@@ -825,10 +798,7 @@ public class FightListener extends CheckListener implements JoinLeaveListener{
     public void playerJoins(final Player player) {}
     
     @Override
-    public void playerLeaves(final Player player) {
-        final FightData data = DataManager.getGenericInstance(player, FightData.class);
-        data.angleHits.clear();
-    }
+    public void playerLeaves(final Player player) {}
     
     @EventHandler(ignoreCancelled = false, priority = EventPriority.MONITOR)
     public void onItemHeld(final PlayerItemHeldEvent event) {

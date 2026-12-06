@@ -385,13 +385,13 @@ public class CombinedListener extends CheckListener implements JoinLeaveListener
         pData.setClientVersionID(configurePlayerVersion(pData, debug).getProtocolVersion());
         if (cc.invulnerableCheck 
             && (cc.invulnerableTriggerAlways || cc.invulnerableTriggerFallDistance && player.getFallDistance() > 0)) {
-            // TODO: maybe make a heuristic for small fall distances with ground under feet (prevents future abuse with jumping) ?
             final int invulnerableTicks = mcAccess.getHandle().getInvulnerableTicks(player);
             if (invulnerableTicks == Integer.MAX_VALUE) {
                 if (debug) {
                     debug(player, "Invulnerable ticks could not be determined.");
                 }
-            } else {
+            } 
+            else {
                 final int ticks = cc.invulnerableInitialTicksJoin >= 0 ? cc.invulnerableInitialTicksJoin : invulnerableTicks;
                 data.invulnerableTick = TickTask.getTick() + ticks;
                 mcAccess.getHandle().setInvulnerableTicks(player, 0);
