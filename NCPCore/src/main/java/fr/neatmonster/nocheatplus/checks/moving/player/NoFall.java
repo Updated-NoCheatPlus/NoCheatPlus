@@ -487,29 +487,10 @@ public class NoFall extends Check {
             final EntityDamageEvent event = BridgeHealth.getEntityDamageEvent(player, DamageCause.FALL, damage);
             Bukkit.getPluginManager().callEvent(event);
             if (!event.isCancelled()) {
-                // For some odd reason, player#setNoDamageTicks does not actually
-                // set the no damage ticks. As a workaround, wait for it to be zero and then damage the player.
-                if (player.getNoDamageTicks() > 0) {
-                    TickListener damagePlayer = new TickListener() {
-                        @Override
-                        public void onTick(int tick, long timeLast) {
-                            if (player.getNoDamageTicks() > 0) {
-                                return;
-                            }
-                            player.setLastDamageCause(event);
-                            mcAccess.getHandle().dealFallDamage(player, BridgeHealth.getRawDamage(event));
-                            TickTask.removeTickListener(this);
-                        }
-                    };
-                    TickTask.addTickListener(damagePlayer);
-                } 
-                else {
-                    player.setLastDamageCause(event);
-                    mcAccess.getHandle().dealFallDamage(player, BridgeHealth.getRawDamage(event));
-                }
+                player.setLastDamageCause(event);
+                mcAccess.getHandle().dealFallDamage(player, BridgeHealth.getRawDamage(event));
             }
         }
-
         // Currently resetting is done from within the damage event handler.
         // TODO: MUST detect if event fired at all (...) and override, if necessary. Best probe once per class (with YES).
         //        data.clearNoFallData();
