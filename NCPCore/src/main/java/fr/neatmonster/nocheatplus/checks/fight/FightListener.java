@@ -37,6 +37,7 @@ import org.bukkit.inventory.ItemStack;
 import fr.neatmonster.nocheatplus.NCPAPIProvider;
 import fr.neatmonster.nocheatplus.checks.CheckListener;
 import fr.neatmonster.nocheatplus.checks.CheckType;
+import fr.neatmonster.nocheatplus.checks.combined.Combined;
 import fr.neatmonster.nocheatplus.checks.combined.Improbable;
 import fr.neatmonster.nocheatplus.checks.inventory.InventoryData;
 import fr.neatmonster.nocheatplus.checks.moving.MovingConfig;
@@ -348,6 +349,11 @@ public class FightListener extends CheckListener implements JoinLeaveListener{
                     }
                 }
             }
+        }
+        
+        if (!cancelled && Combined.checkYawRate(player, loc.getYaw(), now, worldName, pData.isCheckActive(CheckType.COMBINED_YAWRATE, player), pData)) {
+            // (Check or just feed).
+            cancelled = true;
         }
 
 

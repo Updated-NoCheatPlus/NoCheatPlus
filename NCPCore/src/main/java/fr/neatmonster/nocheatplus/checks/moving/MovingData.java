@@ -161,6 +161,16 @@ public class MovingData extends ACheckData implements IDataOnRemoveSubCheckData,
     public double nextGravity = 0.0;
     /** Last gravity (normal, slowfall, custom)*/
     public double lastGravity = 0.0;
+    /**
+     * One-shot request for the ProtocolLib flying-packet handler to mark the
+     * next eligible movement packet as on-ground. The NoFall check sets this
+     * when a landing should cause vanilla fall damage, but the server has not
+     * updated the player's fall distance yet. If the NoFall-tracked distance
+     * is positive, the packet handler copies it to the player and sets the
+     * packet's on-ground flag so the server processes the landing and applies
+     * damage. The handler consumes and clears this request; without
+     * ProtocolLib, this mechanism cannot trigger the damage.
+     */
     public boolean requestTrueForGround = false;
 
     // *----------Move / Vehicle move tracking----------*

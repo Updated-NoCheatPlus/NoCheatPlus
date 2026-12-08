@@ -1240,6 +1240,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         final String playerName = player.getName(); // TODO: Could switch to UUID here (needs more changes).
         final long time = System.currentTimeMillis();
         final PlayerMoveData lastMove = data.playerMoves.getFirstPastMove();
+        final int tick = TickTask.getTick();
         // Set up data / caching.
         data.resetTeleported();
         ////////////////////////////
@@ -1249,7 +1250,6 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
             outputMoveDebug(player, moveInfo.from, moveInfo.to, Math.max(cc.noFallyOnGround, cc.yOnGround), mcAccess.getHandle());
         }
         
-
         ////////////////////////////////////////////////////
         // Check for illegal move and bounding box etc.   //
         ///////////////////////////////////////////////////
@@ -1258,7 +1258,6 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
             MovingUtil.handleIllegalMove(event, player, data, cc);
             return true;
         }
-        
 
         /////////////////////////////////////
         // Check for location consistency. //
@@ -1270,7 +1269,6 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
             playersEnforce.remove(playerName);
         }
         
-
         /////////////////////////////////////
         // Prepare locations for use.      //
         /////////////////////////////////////
@@ -1288,15 +1286,13 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
             data.clearWindChargeImpulse();
         }
         
-        
         //////////////////////////////////////////////
         // HOT FIX - for VehicleLeaveEvent missing. //
         //////////////////////////////////////////////
         if (data.wasInVehicle) {
             vehicleChecks.onVehicleLeaveMiss(player, data, cc, pData);
         }
-
-
+        
         ////////////////////////////////////
         // Set some data for this move.   //
         ////////////////////////////////////
@@ -1314,13 +1310,6 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         if (jumpAmplifier > data.jumpAmplifier) {
             data.jumpAmplifier = jumpAmplifier;
         }
-
-
-        ////////////////////////////////////////////////
-        // Velocity tick (decrease + invalidation).   //
-        ///////////////////////////////////////////////
-        // TODO: Rework to generic (?) queued velocity entries: activation + invalidation
-        final int tick = TickTask.getTick();
 
         ////////////////////////////////////
         // Check which fly check to use.  //
@@ -1685,6 +1674,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
 
     /**
      * Search for blockchange entries.
+     * TODO: Move to MapUtil.
      */
     private BlockChangeEntry BlockChangeSearch(final PlayerLocation from, final int tick, Direction direction,
                                                final boolean debug, final MovingData data, final MovingConfig cc, 
