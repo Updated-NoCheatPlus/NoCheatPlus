@@ -26,13 +26,14 @@ import fr.neatmonster.nocheatplus.utilities.math.MathUtil;
 public class PlayerKeyboardInput implements Cloneable {
     
     /** (A/D keys, left = 1, right = -1. A value of 0.0 means no strafe movement) */
-    private float strafe;
+    // The data is float but before actual calculation, called Vec3 vec31 = new Vec3((double)this.xxa, (double)this.yya, (double)this.zza);
+    private double strafe;
     /** (W/S keys, forward = 1, backward = -1. A value of 0.0 means not moving backward nor forward) */
-    private float forward;
+    private double forward;
     /** The last strafe value */
-    private float lastStrafe;
+    private double lastStrafe;
     /** The last forward value */
-    private float lastForward;
+    private double lastForward;
     /** Space bar pressing; usually represents jumping, but can also represent flying up, or swimming up */
     private boolean isSpaceBarPressed; 
     /** The last space bar pressing */
@@ -62,7 +63,7 @@ public class PlayerKeyboardInput implements Cloneable {
      * @param strafe Represents sideways movement.
      * @param forward Represents forward and backward movement.
      */
-    public PlayerKeyboardInput(float strafe, float forward) {
+    public PlayerKeyboardInput(double strafe, double forward) {
         this.strafe = strafe;
         this.forward = forward;
         fdir = forward >= 0.0 ? forward == 0.0 ? ForwardDirection.NONE : ForwardDirection.FORWARD : ForwardDirection.BACKWARD;
@@ -115,31 +116,36 @@ public class PlayerKeyboardInput implements Cloneable {
         sdir = strafe >= 0.0 ? strafe == 0.0 ? StrafeDirection.NONE : StrafeDirection.LEFT : StrafeDirection.RIGHT;
     }
     
+    public void convertToFloat() {
+        strafe = (float) strafe;
+        forward = (float) forward;
+    }
+    
     /**
      * @return the strafe value
      */
-    public float getStrafe() {
+    public double getStrafe() {
         return strafe;
     }
     
     /**
      * @return the last strafe value
      */
-    public float getLastStrafe() {
+    public double getLastStrafe() {
         return lastStrafe;
     }
     
     /**
      * @return the forward value
      */
-    public float getForward() {
+    public double getForward() {
         return forward;
     }
     
     /**
      * @return the last forward value
      */
-    public float getLastForward() {
+    public double getLastForward() {
         return lastForward;
     }
     

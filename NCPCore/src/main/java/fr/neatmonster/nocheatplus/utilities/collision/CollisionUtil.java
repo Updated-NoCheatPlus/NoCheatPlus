@@ -77,10 +77,10 @@ public class CollisionUtil {
      * @param forwardImpulse The player's forward input force, represented as a double (see {@link PlayerKeyboardInput})
      * @return True, if the collision's angle is less than 0.13962633907794952.
      */
-    public static boolean isHorizontalCollisionNegligible(Vector collisionVector, final PlayerLocation to, double strafeImpulse, double forwardImpulse) {
+    public static boolean isHorizontalCollisionNegligible(Vector collisionVector, final PlayerLocation to, double strafeImpulse, double forwardImpulse, int trigver) {
         float radYaw = to.getYaw() * TrigUtil.toRadians;
-        double sinYaw = (double)TrigUtil.sin(radYaw);
-        double cosYaw = (double)TrigUtil.cos(radYaw);
+        double sinYaw = (double)TrigUtil.sin(radYaw, trigver);
+        double cosYaw = (double)TrigUtil.cos(radYaw, trigver);
         // NOTE: xxa = strafe, zza = forward
         double var7 = (double)strafeImpulse * cosYaw - (double)forwardImpulse * sinYaw;
         double var9 = (double)forwardImpulse * cosYaw + (double)strafeImpulse * sinYaw;

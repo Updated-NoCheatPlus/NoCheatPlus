@@ -62,13 +62,19 @@ public class TrigUtil {
     * (Optifine uses a different table!)
     * From MathHelper.java/Mth.java
     */
-    private static float[] SIN = new float[65536];
+    private static final float[] SIN = new float[65536];
+    //1.21.5
+    private static final float[] SIN2 = new float[65536];
 
-    private static float SIN_SCALE = 10430.378F;
+    private static final float SIN_SCALE = 10430.378F;
+    private static final double SIN_SCALE2 = 10430.378350470453;
 
     static {
         for (int i = 0; i < SIN.length; ++i) {
             SIN[i] = (float) StrictMath.sin((double) i * PI2 / 65536.0D);
+        }
+        for (int i = 0; i < SIN2.length; ++i) {
+            SIN2[i] = (float) Math.sin(i / SIN_SCALE2);
         }
     }
 
@@ -77,9 +83,12 @@ public class TrigUtil {
      * @param value
      * @return the sin
      */
-    public static double sin(double value) 
+    public static float sin(double value, int version) 
     {
-      return SIN[(int)(value * SIN_SCALE) & '\uffff'];
+        switch (version) {
+            case 2: return SIN2[(int)((long)(value * SIN_SCALE2) & 65535L)];
+            default: return SIN[(int)(value * SIN_SCALE) & '\uffff'];
+        }
     }
     
     /**
@@ -87,29 +96,12 @@ public class TrigUtil {
      * @param value
      * @return the cos
      */
-    public static double cos(double value) 
+    public static float cos(double value, int version) 
     {
-      return SIN[(int)(value * SIN_SCALE + 16384.0F) & '\uffff'];
-    }
-    
-    /**
-     * Sin looked up in a table
-     * @param value
-     * @return the sin
-     */
-    public static float sin(float value) 
-    {
-      return SIN[(int)(value * SIN_SCALE) & '\uffff'];
-    }
-    
-    /**
-     * Cos looked up in the sin table with the appropriate offset
-     * @param value
-     * @return the cos
-     */
-    public static float cos(float value) 
-    {
-      return SIN[(int)(value * SIN_SCALE + 16384.0F) & '\uffff'];
+        switch (version) {
+            case 2: return SIN2[(int)((long)(value * SIN_SCALE2 + 16384.0) & 65535L)];
+            default: return SIN[(int)(value * SIN_SCALE + 16384.0F) & '\uffff'];
+        }
     }
 
     /**
@@ -124,24 +116,30 @@ public class TrigUtil {
      * @return the vector
      */
     public static final Vector getLookingDirection(float yaw, float pitch, final Player player) {
+        int trigVersion = convertClientToTrigVersion(DataManager.getPlayerData(player).getClientVersion());
         if (DataManager.getPlayerData(player).getClientVersion().isAtMost(ClientVersion.V_1_12_2)) {
             // Legacy
-            float f = cos(-yaw * toRadians - (float)Math.PI);
-            float f1 = sin(-yaw * toRadians - (float)Math.PI);
-            float f2 = -cos(-pitch * toRadians);
-            float f3 = sin(-pitch * toRadians);
+            float f = cos(-yaw * toRadians - (float)Math.PI, 1);
+            float f1 = sin(-yaw * toRadians - (float)Math.PI, 1);
+            float f2 = -cos(-pitch * toRadians, 1);
+            float f3 = sin(-pitch * toRadians, 1);
             return new Vector(f1 * f2, f3, f * f2);
         }
         // Modern
         float f = pitch * toRadians;
         float f1 = -yaw * toRadians;
-        float f2 = cos(f1);
-        float f3 = sin(f1);
-        float f4 = cos(f);
-        float f5 = sin(f);
+        float f2 = cos(f1, trigVersion);
+        float f3 = sin(f1, trigVersion);
+        float f4 = cos(f, trigVersion);
+        float f5 = sin(f, trigVersion);
         return new Vector((double)(f3 * f4), (double)-f5, (double)(f2 * f4));
     }
-    
+
+    public static int convertClientToTrigVersion(ClientVersion version) {
+        if (version.isAtLeast(ClientVersion.V_1_21_5)) return 2;
+        return 1;
+    }
+
     /**
      * From Vec3.java in Minecraft source.
      * Applies local coordinates to a rotation defined by pitch and yaw.
@@ -151,17 +149,17 @@ public class TrigUtil {
      * @param local
      * @return
      */
-    public static Vector applyLocalCoordinatesToRotation(float pitchDeg, float yawDeg, Vector local) {
+    public static Vector applyLocalCoordinatesToRotation(float pitchDeg, float yawDeg, Vector local, int version) {
         // Convert degrees to radians
-        double yaw = yawDeg * toRadians ;
-        double pitch = pitchDeg * toRadians;
+        //double yaw = yawDeg * toRadians ;
+        //double pitch = pitchDeg * toRadians;
         
-        double f = cos((yawDeg + 90.0) * toRadians);
-        double f1 = sin((yawDeg + 90.0) * toRadians);
-        double f2 = cos(-pitchDeg * toRadians);
-        double f3 = sin(-pitchDeg * toRadians);
-        double f4 = cos((-pitchDeg + 90.0) * toRadians);
-        double f5 = sin((-pitchDeg + 90.0) * toRadians);
+        double f = cos((yawDeg + 90.0) * toRadians, version);
+        double f1 = sin((yawDeg + 90.0) * toRadians, version);
+        double f2 = cos(-pitchDeg * toRadians, version);
+        double f3 = sin(-pitchDeg * toRadians, version);
+        double f4 = cos((-pitchDeg + 90.0) * toRadians, version);
+        double f5 = sin((-pitchDeg + 90.0) * toRadians, version);
         
         Vector vec3 = new Vector(f * f2, f3, f1 * f2);   // corresponds to "forward" basis component
         Vector vec31 = new Vector(f * f4, f5, f1 * f4);  // corresponds to "up" basis component

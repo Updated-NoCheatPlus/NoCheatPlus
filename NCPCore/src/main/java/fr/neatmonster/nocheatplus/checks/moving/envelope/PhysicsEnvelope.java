@@ -39,8 +39,7 @@ public class PhysicsEnvelope {
             // This condition was added on 1.21.5. If the horizontal distance squared is below 0.000009 and the entity is a player, both horizontal momenta are set to 0.0.
             // This means that both x/z momenta can be reset even if one of them is above the threshold, as long as the overall horizontal momentum is below the threshold.
             // EntityLiving.java -> aiStep
-            // We use the unchecked hDistance for performance reasons (no sqrt needed).
-            if (thisMove.hDistance < Magic.NEGLIGIBLE_SPEED_THRESHOLD) {
+            if (thisMove.xAllowedDistance * thisMove.xAllowedDistance + thisMove.zAllowedDistance * thisMove.zAllowedDistance < Magic.NEGLIGIBLE_SPEED_THRESHOLD * Magic.NEGLIGIBLE_SPEED_THRESHOLD) {
                 thisMove.xAllowedDistance = 0.0;
                 thisMove.zAllowedDistance = 0.0;
             }

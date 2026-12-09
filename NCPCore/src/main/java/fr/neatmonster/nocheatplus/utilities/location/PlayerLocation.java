@@ -100,9 +100,10 @@ public class PlayerLocation extends RichEntityLocation {
         }
         final double RiptideLevel = BridgeEnchant.getRiptideLevel(player);
         if (RiptideLevel > 0.0) {
-            float x = -TrigUtil.sin(getYaw() * TrigUtil.toRadians) * TrigUtil.cos(getPitch() * TrigUtil.toRadians);
-            float y = -TrigUtil.sin(getPitch() * TrigUtil.toRadians);
-            float z = TrigUtil.cos(getYaw() * TrigUtil.toRadians) * TrigUtil.cos(getPitch() * TrigUtil.toRadians);
+            final int trigver = TrigUtil.convertClientToTrigVersion(pData.getClientVersion());
+            float x = -TrigUtil.sin(getYaw() * TrigUtil.toRadians, trigver) * TrigUtil.cos(getPitch() * TrigUtil.toRadians, trigver);
+            float y = -TrigUtil.sin(getPitch() * TrigUtil.toRadians, trigver);
+            float z = TrigUtil.cos(getYaw() * TrigUtil.toRadians, trigver) * TrigUtil.cos(getPitch() * TrigUtil.toRadians, trigver);
             float distance = MathUtil.sqrt(x*x + y*y + z*z);
             float force = 3.0f * ((1.0f + (float) RiptideLevel) / 4.0f);
             x *= force / distance;
@@ -250,13 +251,14 @@ public class PlayerLocation extends RichEntityLocation {
      */
     public Vector tryApplyLungingMotion() {
         // (same as entity.getLookAngle() in vanilla).
+        final IPlayerData pData = DataManager.getPlayerData(player);
         Vector lookVec = TrigUtil.getLookingDirection(getLocation(), player);
         // Convert local direction to world coordinates using player's rotation.
         // TODO: ISSUE: this eye loc isn't updated to split moves!
         Location eye = player.getEyeLocation();
         float pitch = eye.getPitch();
         float yaw = eye.getYaw();
-        Vector worldLocal = TrigUtil.applyLocalCoordinatesToRotation(pitch, yaw, new Vector(0.0, 0.0, 1.0)); // The new Vector represents the Local direction (0,0,1)
+        Vector worldLocal = TrigUtil.applyLocalCoordinatesToRotation(pitch, yaw, new Vector(0.0, 0.0, 1.0), TrigUtil.convertClientToTrigVersion(pData.getClientVersion())); // The new Vector represents the Local direction (0,0,1)
         // sum = lookVec + worldLocal
         Vector sum = lookVec.clone().add(worldLocal);
         // Multiply with coordinateScale (vec3 1.0,0.0,1.0): x *= sx, y *= sy, z *= sz

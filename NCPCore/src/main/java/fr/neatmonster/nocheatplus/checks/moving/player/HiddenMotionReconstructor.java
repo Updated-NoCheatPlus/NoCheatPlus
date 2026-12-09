@@ -37,6 +37,7 @@ import fr.neatmonster.nocheatplus.utilities.map.BlockFlags;
 import fr.neatmonster.nocheatplus.utilities.math.MathUtil;
 import fr.neatmonster.nocheatplus.utilities.math.TrigUtil;
 import fr.neatmonster.nocheatplus.utilities.moving.Magic;
+import fr.neatmonster.nocheatplus.utilities.moving.MovingUtil;
 
 /**
  * A class to deal with the client's movement threshold values for sending flying packets to the server 
@@ -165,7 +166,7 @@ public class HiddenMotionReconstructor {
     }
 
     /** Slime step and honey slide. Shared by the hidden horizontal paths. */
-    private static double[] scaleSlimeAndHoney(final PlayerLocation from, final PlayerMoveData lastMove, final PlayerMoveData thisMove,
+    private static double[] scaleSlimeAndHoney(final PlayerLocation from, final PlayerMoveData thisMove,
             final IPlayerData pData, final double baseX, final double baseZ) {
         double x = baseX;
         double z = baseZ;
@@ -174,9 +175,16 @@ public class HiddenMotionReconstructor {
             x *= slimeMul;
             z *= slimeMul;
         }
-        if (from.isSlidingDown() && lastMove.yDistance < -Magic.SLIDE_START_AT_VERTICAL_MOTION_THRESHOLD) {
-            x *= -Magic.SLIDE_SPEED_THROTTLE / lastMove.yDistance;
-            z *= -Magic.SLIDE_SPEED_THROTTLE / lastMove.yDistance;
+        if (from.isSlidingDown()) {
+            if (pData.getClientVersion().isAtLeast(ClientVersion.V_1_21_2)) {
+                if (MovingUtil.getOldDeltaY(thisMove.motionYAtStepOn) < -Magic.SLIDE_START_AT_VERTICAL_MOTION_THRESHOLD) {
+                    x *= -Magic.SLIDE_SPEED_THROTTLE / MovingUtil.getOldDeltaY(thisMove.motionYAtStepOn);
+                    z *= -Magic.SLIDE_SPEED_THROTTLE / MovingUtil.getOldDeltaY(thisMove.motionYAtStepOn);
+                }
+            } else if (thisMove.motionYAtStepOn < -Magic.SLIDE_START_AT_VERTICAL_MOTION_THRESHOLD) {
+                x *= -Magic.SLIDE_SPEED_THROTTLE / thisMove.motionYAtStepOn;
+                z *= -Magic.SLIDE_SPEED_THROTTLE / thisMove.motionYAtStepOn;
+            }
         }
         return new double[] { x, z };
     }
@@ -770,12 +778,12 @@ public class HiddenMotionReconstructor {
                 baseZ *= (double) data.nextBlockSpeedMultiplier;
                 baseX *= (double) data.lastInertia;
                 baseZ *= (double) data.lastInertia;
-                final double[] scaled = scaleSlimeAndHoney(from, lastMove, thisMove, pData, baseX, baseZ);
+                final double[] scaled = scaleSlimeAndHoney(from, thisMove, pData, baseX, baseZ);
                 baseX = scaled[0];
                 baseZ = scaled[1];
             }
             else {
-                final double[] scaled = scaleSlimeAndHoney(from, lastMove, thisMove, pData, baseX, baseZ);
+                final double[] scaled = scaleSlimeAndHoney(from, thisMove, pData, baseX, baseZ);
                 baseX = scaled[0];
                 baseZ = scaled[1];
                 baseX = zeroStuckHorizontal(data, baseX);
