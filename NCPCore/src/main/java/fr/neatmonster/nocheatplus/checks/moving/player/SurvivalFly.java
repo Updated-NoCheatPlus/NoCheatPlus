@@ -171,6 +171,8 @@ public class SurvivalFly extends Check {
 
         // Adjust block properties (friction, block speed etc...)
         data.adjustMediumProperties(player, from);
+        // 1.21.9+ still consumes the stuck multiplier on the first tick outside the block.
+        keepExitStuckSpeed(player, lastMove, data, pData);
         
         // Ground somehow appeared out of thin air (block place).
         // This move is registered as "coming from ground" despite the player not having moved onto ground with the previous move, which was fully in air.
@@ -668,7 +670,7 @@ public class SurvivalFly extends Check {
         // Overall length of the look direction.
         double viewVectorLength = viewVector.length();
         // Mojang switched from their own cosine function to the standard Math.cos() one in 1.18.2
-        double cosPitch = pData.getClientVersion().isAtMost(ClientVersion.V_1_18_2) ? TrigUtil.cos((double)radianPitch) : Math.cos((double)radianPitch);
+        double cosPitch = pData.getClientVersion().isAtMost(ClientVersion.V_1_18_2) ? TrigUtil.cos((double)radianPitch, 1) : Math.cos((double)radianPitch);
         cosPitch = cosPitch * cosPitch * Math.min(1.0, viewVectorLength / 0.4);
         // Base gravity when gliding.
         thisMove.yAllowedDistance += (cData.wasSlowFalling && lastMove.yDistance <= 0.0 ? Magic.SLOW_FALL_GRAVITY : Magic.DEFAULT_GRAVITY) * (-1.0 + cosPitch * 0.75);
@@ -682,7 +684,7 @@ public class SurvivalFly extends Check {
         }
         if (radianPitch < 0.0 && viewVecHorizontalLength > 0.0) {
             // Looking down speeds up the player.
-            baseSpeed = thisMoveHDistance * (double) (-TrigUtil.sin(radianPitch)) * 0.04;
+            baseSpeed = thisMoveHDistance * (double) (-TrigUtil.sin(radianPitch, TrigUtil.convertClientToTrigVersion(pData.getClientVersion()))) * 0.04;
             thisMove.xAllowedDistance += -viewVector.getX() * baseSpeed / viewVecHorizontalLength;
             thisMove.yAllowedDistance += baseSpeed * 3.2;
             thisMove.zAllowedDistance += -viewVector.getZ() * baseSpeed / viewVecHorizontalLength;
@@ -1094,7 +1096,7 @@ public class SurvivalFly extends Check {
             }
         });
         isPredictable = prefixPredictable[0];
-
+        final int trigver = TrigUtil.convertClientToTrigVersion(pData.getClientVersion());
         // *--------------------------------------------------------------------------------------------------------------------*
         // *--------- If we know the player's impulse, brute-forcing acceleration and everything after it isn't needed ---------* 
         // *--------------------------------------------------------------------------------------------------------------------*
@@ -1114,8 +1116,8 @@ public class SurvivalFly extends Check {
                 // Multiply the input by movement speed.
                 input.operationToInt(movementSpeed, movementSpeed, 1);
                 // The acceleration vector is added to the current momentum...
-                thisMove.xAllowedDistance += input.getStrafe() * (double) TrigUtil.cos(to.getYaw() * TrigUtil.toRadians) - input.getForward() * (double) TrigUtil.sin(to.getYaw() * TrigUtil.toRadians);
-                thisMove.zAllowedDistance += input.getForward() * (double) TrigUtil.cos(to.getYaw() * TrigUtil.toRadians) + input.getStrafe() * (double) TrigUtil.sin(to.getYaw() * TrigUtil.toRadians);
+                thisMove.xAllowedDistance += input.getStrafe() * (double) TrigUtil.cos(to.getYaw() * TrigUtil.toRadians, trigver) - input.getForward() * (double) TrigUtil.sin(to.getYaw() * TrigUtil.toRadians, trigver);
+                thisMove.zAllowedDistance += input.getForward() * (double) TrigUtil.cos(to.getYaw() * TrigUtil.toRadians, trigver) + input.getStrafe() * (double) TrigUtil.sin(to.getYaw() * TrigUtil.toRadians, trigver);
             }
             // Minecraft caps horizontal speed if on climbable, for whatever reason.
             if (from.isOnClimbable() && !from.isInLiquid()) {
@@ -1178,7 +1180,7 @@ public class SurvivalFly extends Check {
             thisMove.xAllowedDistance = collisionVector.getX();
             thisMove.zAllowedDistance = collisionVector.getZ();
             // More edge data...
-            thisMove.negligibleHorizontalCollision = thisMove.collidesHorizontally && CollisionUtil.isHorizontalCollisionNegligible(new Vector(thisMove.xAllowedDistance, thisMove.yDistance, thisMove.zAllowedDistance), to, input.getStrafe(), input.getForward());
+            thisMove.negligibleHorizontalCollision = thisMove.collidesHorizontally && CollisionUtil.isHorizontalCollisionNegligible(new Vector(thisMove.xAllowedDistance, thisMove.yDistance, thisMove.zAllowedDistance), to, input.getStrafe(), input.getForward(), trigver);
             // Check for block push.
             // TODO: Unoptimized insertion point... Waste of resources to just override everything at the end. See note at the start of the method.
             if (xPush) {
@@ -1201,8 +1203,8 @@ public class SurvivalFly extends Check {
         // *-------Can't know / read player inputs, loop through everything after looping the acceleration------*
         // *----------------------------------------------------------------------------------------------------*
         // Transform theoretical inputs into acceleration vectors (getInputVector, entity.java)
-        float sinYaw = TrigUtil.sin(to.getYaw() * TrigUtil.toRadians);
-        float cosYaw = TrigUtil.cos(to.getYaw() * TrigUtil.toRadians);
+        float sinYaw = TrigUtil.sin(to.getYaw() * TrigUtil.toRadians, trigver);
+        float cosYaw = TrigUtil.cos(to.getYaw() * TrigUtil.toRadians, trigver);
         /* List of predicted X distances. Size is the number of possible inputs (left/right/backwards/forward etc...) */
         double[] xTheoreticalDistance = new double[9];
         /* To keep track which theoretical speed would result in a collision on the X axis */
@@ -1422,7 +1424,7 @@ public class SurvivalFly extends Check {
                     thisMove.collideX = collideX[i];
                     thisMove.collideZ = collideZ[i];
                     thisMove.collidesHorizontally = thisMove.collideX || thisMove.collideZ;
-                    thisMove.negligibleHorizontalCollision = thisMove.collidesHorizontally && CollisionUtil.isHorizontalCollisionNegligible(new Vector(xTheoreticalDistance[i], thisMove.yDistance, zTheoreticalDistance[i]), to, theorInputs[i].getStrafe(), theorInputs[i].getForward());
+                    thisMove.negligibleHorizontalCollision = thisMove.collidesHorizontally && CollisionUtil.isHorizontalCollisionNegligible(new Vector(xTheoreticalDistance[i], thisMove.yDistance, zTheoreticalDistance[i]), to, theorInputs[i].getStrafe(), theorInputs[i].getForward(), trigver);
                     break;
                 }
             }
@@ -1480,7 +1482,7 @@ public class SurvivalFly extends Check {
                     thisMove.collideX = collideX[i];
                     thisMove.collideZ = collideZ[i];
                     thisMove.collidesHorizontally = thisMove.collideX || thisMove.collideZ;
-                    thisMove.negligibleHorizontalCollision = thisMove.collidesHorizontally && CollisionUtil.isHorizontalCollisionNegligible(new Vector(xTheoreticalDistance[i], thisMove.yDistance, zTheoreticalDistance[i]), to, theorInputs[i].getStrafe(), theorInputs[i].getForward());
+                    thisMove.negligibleHorizontalCollision = thisMove.collidesHorizontally && CollisionUtil.isHorizontalCollisionNegligible(new Vector(xTheoreticalDistance[i], thisMove.yDistance, zTheoreticalDistance[i]), to, theorInputs[i].getStrafe(), theorInputs[i].getForward(), trigver);
                 }
             }
             // Note: Always set no matter what, prevent desync
@@ -1873,9 +1875,10 @@ public class SurvivalFly extends Check {
             break;
         case JUMP:
             // Bunnyhop uses the TO yaw. FROM lags the look direction.
+            final int trigver = TrigUtil.convertClientToTrigVersion(pData.getClientVersion());
             if (PhysicsEnvelope.isBunnyhop(from, to, pData, envelopeFromOnGround, envelopeToOnGround, player, forceSetOffGround)) {
-                thisMove.xAllowedDistance += (double) (-TrigUtil.sin(to.getYaw() * TrigUtil.toRadians) * Magic.BUNNYHOP_BOOST);
-                thisMove.zAllowedDistance += (double) (TrigUtil.cos(to.getYaw() * TrigUtil.toRadians) * Magic.BUNNYHOP_BOOST);
+                thisMove.xAllowedDistance += (double) (-TrigUtil.sin(to.getYaw() * TrigUtil.toRadians, trigver) * Magic.BUNNYHOP_BOOST);
+                thisMove.zAllowedDistance += (double) (TrigUtil.cos(to.getYaw() * TrigUtil.toRadians, trigver) * Magic.BUNNYHOP_BOOST);
                 thisMove.bunnyHop = true;
                 tags.add("bunnyhop");
             }
@@ -2012,7 +2015,7 @@ public class SurvivalFly extends Check {
             }
             break;
         case LIQUID_EXIT:
-            if (from.isInLiquid() && lastMove.collidesHorizontally) {
+            if (lastMove.from.inWater && lastMove.collidesHorizontally) {
                 if (yTheoreticalDistance != null) {
                     for (int i = 0; i < yTheoreticalDistance.length; i++) {
                         if (from.isUnobstructed(yTheoreticalDistance[i])) yTheoreticalDistance[i] = 0.3;
@@ -2152,6 +2155,44 @@ public class SurvivalFly extends Check {
         default:
             break;
         }
+    }
+
+    /**
+     * One extra stuck-speed tick after leaving the block, from 1.21.9 on.
+     * <p>
+     * {@code forEachBlockIntersectedBetween} tests the box at the start of any move
+     * longer than {@code 1e-5} (25w32a). A cobweb sink is about {@code 0.00392}, so the
+     * move that clears the web still stores the multiplier, and the next move consumes it
+     * after the player is already outside. With no horizontal input that move is vertical
+     * only. Keeping the factor in {@code nextStuck*} also makes the following tick start
+     * from a zeroed delta, which is what {@code move()} does after applying it.
+     */
+    private void keepExitStuckSpeed(final Player player, final PlayerMoveData lastMove, final MovingData data, final IPlayerData pData) {
+        if (pData.getClientVersion().isLowerThan(ClientVersion.V_1_21_9)) {
+            return;
+        }
+        if (!lastMove.valid || !lastMove.toIsValid || !lastMove.from.extraPropertiesValid) {
+            return;
+        }
+        // This position has its own stuck block. That factor replaces the stored one.
+        if (data.nextStuckInBlockHorizontal != 1.0 || data.nextStuckInBlockVertical != 1.0) {
+            return;
+        }
+        // The stored multiplier comes from the block the previous move started in.
+        // lastStuck* staying non-1 is not enough: this method writes it forward so the next tick can zero delta.
+        if (!lastMove.from.inWeb && !lastMove.from.inBerryBush && !lastMove.from.inPowderSnow) {
+            return;
+        }
+        if (!(TrigUtil.lengthSquared(data.lastStuckInBlockHorizontal, data.lastStuckInBlockVertical, data.lastStuckInBlockHorizontal) > 1.0E-7)) {
+            return;
+        }
+        // Vanilla skips the origin box when the move is shorter than this.
+        final float minSweep = 1.0E-5F;
+        if (lastMove.distanceSquared < (double) (minSweep * minSweep)) {
+            return;
+        }
+        data.nextStuckInBlockHorizontal = data.lastStuckInBlockHorizontal;
+        data.nextStuckInBlockVertical = data.lastStuckInBlockVertical;
     }
 
     /** Ground jump. Through 1.21.1 this replaces y delta. From 1.21.2 it keeps the higher of jump power and current Y. */

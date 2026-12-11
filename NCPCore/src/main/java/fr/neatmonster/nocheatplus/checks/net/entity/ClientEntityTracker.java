@@ -736,32 +736,150 @@ public final class ClientEntityTracker implements IData, IDataOnJoin, IDataOnLea
     }
 
     /**
-     * Confirmed entities whose client hitbox meets the given box.
-     * Position is the one the client is drawing. {@link ClientEntity#getWidth()}
-     * and {@link ClientEntity#getHeight()} are that type's standing box.
+     * Confirmed hard entities whose client hitbox meets the given box.
+     * The box center and its top are the player feet of one Bukkit move location.
+     * A queued sample tagged with that packet is the boat the client ticked with
+     * that move. Ground is collected before the check selects its push sample,
+     * so this looks the queue up itself. Without a sample, the captured push
+     * position is used, then the position the client is drawing.
+     * {@link ClientEntity#getWidth()} and {@link ClientEntity#getHeight()} are that type's standing box.
      * The list is a snapshot.
      */
-    public List<ClientEntity> nearbyEntities(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+    public List<ClientEntity> nearbyHardEntities(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
         List<ClientEntity> found = new ArrayList<ClientEntity>();
         synchronized (lock) {
+            PushSample sample = sampleAt((minX + maxX) * 0.5D, maxY, (minZ + maxZ) * 0.5D);
             for (ClientEntity entity : entities.values()) {
-                if (entity.isDead() || !entity.isConfirmed() || !entity.hasPosition()) {
+                if (entity.isDead() || !entity.isConfirmed() || !entity.hasPosition() || !isHardEntity(typeKey(entity.getTypeName()))) {
                     continue;
                 }
                 double[] sized = box(entity);
                 double half = sized[0] * 0.5D;
-                double x = entity.getX();
-                double y = entity.getY();
-                double z = entity.getZ();
+                double[] at = hardAt(entity, sample);
+                double x = at[0];
+                double y = at[1];
+                double z = at[2];
                 if (x + half <= minX || x - half >= maxX || y + sized[1] <= minY || y >= maxY || z + half <= minZ || z - half >= maxZ) {
                     continue;
                 }
                 ClientEntity copy = entity.copy();
+                copy.setPosition(x, y, z);
                 copy.setSize(sized[0], sized[1]);
                 found.add(copy);
             }
         }
         return found;
+    }
+
+    /**
+     * Sample saved for the position packet at these feet.
+     * The queue still holds this move, because ground runs before the check takes the sample.
+     * The previous move's sample is the one already taken.
+     */
+    private PushSample sampleAt(double x, double y, double z) {
+        PushSample chosen = null;
+        for (PushSample sample : pushQueue) {
+            if (Math.abs(sample.x - x) <= PUSH_SAMPLE_MATCH
+                    && Math.abs(sample.y - y) <= PUSH_SAMPLE_MATCH
+                    && Math.abs(sample.z - z) <= PUSH_SAMPLE_MATCH) {
+                chosen = sample;
+            }
+        }
+        if (chosen != null) {
+            return chosen;
+        }
+        if (pushSample != null
+                && Math.abs(pushSample.x - x) <= PUSH_SAMPLE_MATCH
+                && Math.abs(pushSample.y - y) <= PUSH_SAMPLE_MATCH
+                && Math.abs(pushSample.z - z) <= PUSH_SAMPLE_MATCH) {
+            return pushSample;
+        }
+        return null;
+    }
+
+    /**
+     * Where the client seats this passenger on a boat.
+     * {@code AbstractBoat} places the rider at the boat plus a rotated attachment, and a pig's
+     * vehicle attachment is its feet, so nothing is subtracted. Two animals sit at {@code +0.4}
+     * and {@code -0.4} along the boat.
+     */
+    private double[] boatSeat(ClientEntity passenger, PushSample sample) {
+        int riding = passenger.getVehicleId();
+        if (riding == -1) {
+            return null;
+        }
+        ClientEntity boat = entities.get(Integer.valueOf(riding));
+        if (boat == null || boat.isDead() || !boat.hasPosition() || !isBoat(typeKey(boat.getTypeName()))) {
+            return null;
+        }
+        int[] riders = boat.getPassengers();
+        int index = -1;
+        for (int i = 0; i < riders.length; i++) {
+            if (riders[i] == passenger.getId()) {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0) {
+            return null;
+        }
+        String boatKey = typeKey(boat.getTypeName());
+        double along = seatAlong(boatKey, typeKey(passenger.getTypeName()), index, riders.length);
+        double[] at = hardAt(boat, sample);
+        double yaw = Math.toRadians(boat.getYaw());
+        // Vec3(0, rideHeight, along).yRot(-yaw): x = -along*sin(yaw), z = along*cos(yaw).
+        return new double[] {
+            at[0] - along * Math.sin(yaw),
+            at[1] + rideHeight(boatKey),
+            at[2] + along * Math.cos(yaw)
+        };
+    }
+
+    /** Z offset in boat space, before the boat's yaw is applied. */
+    private static double seatAlong(String boatKey, String passengerKey, int index, int count) {
+        double along = boatKey.indexOf("CHEST") >= 0 ? 0.15D : 0.0D;
+        if (count > 1) {
+            along = index == 0 ? 0.2D : -0.6D;
+            if (isAnimal(passengerKey)) {
+                along += 0.2D;
+            }
+        }
+        return along;
+    }
+
+    /** Boat and chest boat use height/3. A raft uses height * 0.8888889. Both are 0.5625 tall. */
+    private static double rideHeight(String boatKey) {
+        double height = 0.5625D;
+        if (boatKey.indexOf("RAFT") >= 0) {
+            return height * 0.8888889D;
+        }
+        return height / 3.0D;
+    }
+
+    /** {@code instanceof Animal}. A player in the other seat does not get the 0.2 shift. */
+    private static boolean isAnimal(String key) {
+        return "PIG".equals(key) || "COW".equals(key) || "MOOSHROOM".equals(key) || "SHEEP".equals(key)
+                || "CHICKEN".equals(key) || "WOLF".equals(key) || "CAT".equals(key) || "OCELOT".equals(key)
+                || "HORSE".equals(key) || "DONKEY".equals(key) || "MULE".equals(key) || "LLAMA".equals(key)
+                || "TRADER_LLAMA".equals(key) || "SKELETON_HORSE".equals(key) || "ZOMBIE_HORSE".equals(key)
+                || "CAMEL".equals(key) || "FOX".equals(key) || "RABBIT".equals(key) || "TURTLE".equals(key)
+                || "PARROT".equals(key) || "BEE".equals(key) || "PANDA".equals(key) || "GOAT".equals(key)
+                || "AXOLOTL".equals(key) || "FROG".equals(key) || "HOGLIN".equals(key) || "STRIDER".equals(key)
+                || "SNIFFER".equals(key) || "ARMADILLO".equals(key) || "POLAR_BEAR".equals(key);
+    }
+
+    /** Boat or shulker feet for this move's sample, else the captured push point, else the drawn position. */
+    private static double[] hardAt(ClientEntity entity, PushSample sample) {
+        if (sample != null) {
+            double[] sampled = sample.at.get(Integer.valueOf(entity.getId()));
+            if (sampled != null) {
+                return sampled;
+            }
+        }
+        if (entity.hasPushPosition()) {
+            return new double[] { entity.getPushX(), entity.getPushY(), entity.getPushZ() };
+        }
+        return new double[] { entity.getX(), entity.getY(), entity.getZ() };
     }
 
     /**
@@ -811,6 +929,14 @@ public final class ClientEntityTracker implements IData, IDataOnJoin, IDataOnLea
                     spot.x = entity.getX();
                     spot.y = entity.getY();
                     spot.z = entity.getZ();
+                }
+                // The packet leaves a boat passenger at the boat center. The client seats it
+                // from the boat before that passenger pushes.
+                double[] seat = boatSeat(entity, pushSample);
+                if (seat != null) {
+                    spot.x = seat[0];
+                    spot.y = seat[1];
+                    spot.z = seat[2];
                 }
                 spot.serverX = entity.getServerX();
                 spot.serverY = entity.getServerY();
@@ -1195,6 +1321,10 @@ public final class ClientEntityTracker implements IData, IDataOnJoin, IDataOnLea
         }
         // 1.19+ sends every mob through SPAWN_ENTITY, so the kind is often OBJECT. The type name is what matters.
         return entity.getKind() == ClientEntity.Kind.LIVING || isBoat(key) || key.length() > 0;
+    }
+    
+    public static boolean isHardEntity(String key) {
+        return isBoat(key) || "SHULKER".equals(key) || "HAPPY_GHAST".equals(key);
     }
 
     private static boolean isBoat(String key) {

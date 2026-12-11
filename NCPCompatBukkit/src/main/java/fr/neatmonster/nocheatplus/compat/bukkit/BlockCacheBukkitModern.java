@@ -23,13 +23,17 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.Waterlogged;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Player;
 
+import fr.neatmonster.nocheatplus.checks.net.entity.ClientEntity;
+import fr.neatmonster.nocheatplus.checks.net.entity.ClientEntityTracker;
 import fr.neatmonster.nocheatplus.compat.SchedulerHelper;
 import fr.neatmonster.nocheatplus.compat.bukkit.model.BukkitShapeModel;
 import fr.neatmonster.nocheatplus.compat.versions.ClientVersion;
 import fr.neatmonster.nocheatplus.players.IPlayerData;
 import fr.neatmonster.nocheatplus.utilities.map.BlockFlags;
 import fr.neatmonster.nocheatplus.utilities.map.MaterialUtil;
+import fr.neatmonster.nocheatplus.utilities.moving.Magic;
 
 
 /**
@@ -133,6 +137,18 @@ public class BlockCacheBukkitModern extends BlockCacheBukkit {
             return false;
         }
         try {
+            if (entity instanceof Player) {
+                final IPlayerData pData = getPlayerData();
+                ClientEntityTracker pushTracker = pData.getGenericInstance(ClientEntityTracker.class);
+                if (pushTracker != null) {
+                    for (final ClientEntity vehicle : pushTracker.nearbyHardEntities(minX, minY, minZ, maxX, maxY, maxZ)) {
+                        final double vehicleY = vehicle.getY() + vehicle.getHeight();
+                        // maxY is the feet of the location being tested. The search box starts lower by yOnGround.
+                        return vehicleY <= maxY + Magic.Y_ON_GROUND_DEFAULT;
+                    }
+                }
+            }
+            /*
             // TODO: Probably check vehicle ids too before doing this ?
             for (final Entity vehicle : entity.getNearbyEntities(0.1, 2.0, 0.1)) {
                 if (!SchedulerHelper.isOwnedByCurrentRegion(vehicle)) {
@@ -143,11 +159,12 @@ public class BlockCacheBukkitModern extends BlockCacheBukkit {
                     continue;
                 }
                 final double vehicleY = vehicle.getLocation(useLoc).getY() + vehicle.getHeight();
-                final double entityY = entity.getLocation(useLoc).getY();
                 useLoc.setWorld(null);
-                // TODO: A "better" estimate is possible, though some more tolerance would be good. 
-                return vehicleY < entityY + 0.1 && Math.abs(vehicleY - entityY) < 0.7;
+                // maxY is the feet of this move. One gravity tick drops them 0.0784, and a 0.1
+                // margin still called that standing, so the next move was predicted as the first.
+                return vehicleY <= maxY + 0.05;
             }
+            */
         } catch (Throwable t) {
             // Ignore exceptions (Context: DisguiseCraft).
         }

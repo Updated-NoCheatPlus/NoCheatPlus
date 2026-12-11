@@ -693,7 +693,7 @@ public class MCAccessBukkitModern extends MCAccessBukkit {
      */
     @Override
     public int getInvulnerableTicks(Player player) {
-        if (this.reflectLivingEntity.nmsInvulnerableTicks == null) {
+        if (this.reflectLivingEntity == null || this.reflectLivingEntity.nmsInvulnerableTicks == null) {
             return Integer.MAX_VALUE;
         }
         Object handle = getHandle(player);
@@ -706,7 +706,7 @@ public class MCAccessBukkitModern extends MCAccessBukkit {
      */
     @Override
     public void setInvulnerableTicks(Player player, int ticks) {
-        if (this.reflectLivingEntity.nmsInvulnerableTicks == null) {
+        if (this.reflectLivingEntity == null || this.reflectLivingEntity.nmsInvulnerableTicks == null) {
             return;
         }
         Object handle = getHandle(player);

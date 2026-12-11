@@ -16,7 +16,6 @@ package fr.neatmonster.nocheatplus.utilities.location;
 
 import java.util.ArrayList;
 import java.util.List;
-
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.BlockFace;
@@ -196,6 +195,7 @@ public class RichEntityLocation extends RichBoundsLocation {
         final Material supportingBlock = getBlockType(supportingBlockPos.getX(), supportingBlockPos.getY(), supportingBlockPos.getZ());
         return (BlockFlags.getBlockFlags(supportingBlock) & flag) != 0;
     }
+
     /**
      * Checks whether the player is currently supported by the block with the given material.<br>
      * See {@link SupportingBlockUtils}.
@@ -512,7 +512,8 @@ public class RichEntityLocation extends RichBoundsLocation {
         }
         // Finally, test for collision
         // (This is not pure vanilla logic, but seems to be replicate it well enough.)
-        return isNextTo(0.01, BlockFlags.F_STICKY);
+        // IDK why have to add 0.0625!!!
+        return isNextTo(0.0625, 0.4375, BlockFlags.F_STICKY);
     }
 
     /**
@@ -540,7 +541,7 @@ public class RichEntityLocation extends RichBoundsLocation {
         if (onGround != null) {
             return onGround;
         }
-        final double d1 = 0.25;
+        final double d1 = 0.01;
         if (blockCache.standsOnEntity(entity, minX - d1, minY - yOnGround, minZ - d1, maxX + d1, minY, maxZ + d1)) {
             // On ground due to an entity
             // TODO: Again, this check needs to be refined to be as close as possible to vanilla. With prediction, we cannot use a leniency magic value.
@@ -911,7 +912,7 @@ public class RichEntityLocation extends RichBoundsLocation {
                 double xDistToEntity = eLoc.getX() - lastMove.from.getX();
                 double zDistToEntity = eLoc.getZ() - lastMove.from.getZ();
                 double absDist = MathUtil.absMax(xDistToEntity, zDistToEntity);
-                if (absDist >= 0.009999999776482582D) {
+                if (absDist >= 0.01D) {
                     absDist = Math.sqrt(absDist);
                     xDistToEntity /= absDist;
                     zDistToEntity /= absDist;
@@ -921,8 +922,8 @@ public class RichEntityLocation extends RichBoundsLocation {
                     }
                     xDistToEntity *= var8;
                     zDistToEntity *= var8;
-                    xDistToEntity *= 0.05000000074505806D;
-                    zDistToEntity *= 0.05000000074505806D;
+                    xDistToEntity *= 0.05D;
+                    zDistToEntity *= 0.05D;
                     movementVec.add(new Vector(-xDistToEntity, 0.0, -zDistToEntity));
                 }
             }
@@ -1032,9 +1033,7 @@ public class RichEntityLocation extends RichBoundsLocation {
                 }
             }
         }
-        return  BlockProperties.collides(blockCache, minX, maxY, minZ, maxX, maxY + marginAboveEyeHeight, maxZ, BlockFlags.F_GROUND | BlockFlags.F_SOLID)
-                // Here the player's AABB would be INSIDE the block sideways(thus, the maxY's AABB would result as hitting the honey block above)
-                && !isNextTo(0.01, BlockFlags.F_STICKY);
+        return  BlockProperties.collides(blockCache, minX, maxY, minZ, maxX, maxY + marginAboveEyeHeight, maxZ, BlockFlags.F_GROUND | BlockFlags.F_SOLID);
     }
 
     /**

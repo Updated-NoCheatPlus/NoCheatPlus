@@ -3770,6 +3770,40 @@ public class BlockProperties {
         return collides(access, bounds[0], bounds[1], bounds[2], bounds[3], bounds[4], bounds[5], flags);
     }
 
+    public static final boolean isNextTo(final BlockCache access, final double minX, final double minY, final double minZ, 
+                                         final double maxX, final double maxY, final double maxZ, final double halfBlockWidth, final double halfEntityWidth, final long flags) {
+        final int iMinX = Location.locToBlock(minX);
+        final int iMaxX = Location.locToBlock(maxX);
+        // At least find fences etc. if searched for.
+        // TODO: BlockFlags.F_HEIGHT150 could also be ground etc., more consequent might be to always use or flag it.
+        final int iMinY = Location.locToBlock(minY - ((flags & BlockFlags.F_HEIGHT150) != 0 ? 0.5 : 0));
+        final int iMaxY = Math.min(Location.locToBlock(maxY), access.getMaxBlockY());
+        final int iMinZ = Location.locToBlock(minZ);
+        final int iMaxZ = Location.locToBlock(maxZ);
+        final double entityX = minX + halfEntityWidth;
+        final double entityZ = minZ + halfEntityWidth;
+        for (int x = iMinX; x <= iMaxX; x++) {
+            for (int z = iMinZ; z <= iMaxZ; z++) {
+                //IBlockCacheNode nodeAbove = null;
+                for (int y = iMaxY; y >= iMinY; y--) {
+                    final IBlockCacheNode node = access.getOrCreateBlockCacheNode(x, y, z, false);
+                    final Material id = node.getType();
+                    final long collectedFlags = BlockFlags.getBlockFlags(id);
+                    if ((collectedFlags & flags) != 0) {
+                        if (node.hasNonNullBounds().decideOptimistically()) {
+                            double d0 = Math.abs(x + 0.5D - entityX);
+                            double d1 = Math.abs(z + 0.5D - entityZ);
+                            double d2 = halfBlockWidth + halfEntityWidth;
+                            if (d0 + 1.0E-7D > d2 || d1 + 1.0E-7D > d2) return true;
+                        }
+                    }
+                    //nodeAbove = node;
+                }
+            }
+        }
+        return false;
+    }
+
     /**
      * Test if the box collides with any block that matches the flags somehow.
      *

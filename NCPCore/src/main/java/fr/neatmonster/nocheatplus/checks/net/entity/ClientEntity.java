@@ -125,6 +125,13 @@ public final class ClientEntity {
         return copy;
     }
 
+    /** Feet of a snapshot copy. The tracked entity keeps its own interpolation. */
+    void setPosition(double x, double y, double z) {
+        this.x = x;
+        this.y = y;
+        this.z = z;
+    }
+
     void spawn(UUID uuid, Kind kind, String typeName, int typeId, double x, double y, double z,
             boolean positionKnown, Float yaw, Float pitch, boolean dead, boolean invisible) {
         this.uuid = uuid;

@@ -536,8 +536,8 @@ public class RichBoundsLocation implements IGetBukkitLocation, IGetBlockPosition
      * @param flags
      * @return True, if is next to the block with the attached flags.
      */
-    public boolean isNextTo(final double xzMargin, final long flags) {
-        return BlockProperties.collides(blockCache, minX - xzMargin, minY, minZ - xzMargin, maxX + xzMargin, maxY, maxZ + xzMargin, flags);
+    public boolean isNextTo(final double xzMargin, final double halfBlockWidth, final long flags) {
+        return BlockProperties.isNextTo(blockCache, minX - xzMargin, minY, minZ - xzMargin, maxX + xzMargin, maxY, maxZ + xzMargin, halfBlockWidth, boxMarginHorizontal, flags);
     }
     
     /**
@@ -1272,8 +1272,11 @@ public class RichBoundsLocation implements IGetBukkitLocation, IGetBlockPosition
      */
     public void collectBlockFlags(double maxYonGround) {
         maxYonGround = Math.max(yOnGround, maxYonGround);
-        final double yExtra = 0.6; // y - blockY - maxYonGround > 0.5 ? 0.5 : 1.0;
-        blockFlags = BlockProperties.collectFlagsSimple(blockCache, minX, minY - yExtra - maxYonGround, minZ, maxX, Math.max(maxY, minY + 1.5), maxZ);
+        // NOTE: Collect BlockFlags don't need to be too precise. It is the first layer for collecting medium info, if failed, no further check is taken.
+        // Should not too wide for performance wise
+        final double yExtra = 0.6;
+        final double xzM = 0.1;
+        blockFlags = BlockProperties.collectFlagsSimple(blockCache, minX - xzM, minY - yExtra - maxYonGround, minZ - xzM, maxX + xzM, Math.max(maxY, minY + 1.5), maxZ + xzM);
     }
 
     /**
