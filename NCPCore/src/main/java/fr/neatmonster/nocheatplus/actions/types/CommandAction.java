@@ -17,7 +17,6 @@ package fr.neatmonster.nocheatplus.actions.types;
 import java.util.logging.Level;
 
 import org.bukkit.Bukkit;
-import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
 import fr.neatmonster.nocheatplus.actions.AbstractActionList;
@@ -79,14 +78,6 @@ public class CommandAction<D extends ParameterHolder, L extends AbstractActionLi
         if (plugin == null) {
             runCommand.run();
             return;
-        }
-        if (SchedulerHelper.isFoliaServer() && violationData instanceof ViolationData) {
-            final Player player = ((ViolationData) violationData).player;
-            if (player != null) {
-                SchedulerHelper.runSyncTaskForEntity(player, plugin, (arg) -> runCommand.run(),
-                        () -> SchedulerHelper.runSyncTask(plugin, (arg) -> runCommand.run()));
-                return;
-            }
         }
         SchedulerHelper.runSyncTask(plugin, (arg) -> runCommand.run());
     }
