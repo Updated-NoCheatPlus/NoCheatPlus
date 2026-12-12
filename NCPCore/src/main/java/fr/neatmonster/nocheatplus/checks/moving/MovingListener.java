@@ -165,16 +165,6 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
 
     private int hoverTicksStep = 5;
 
-    /** Location (depending on the event) for temporary use with getLocation(useLoc). Always call setWorld(null) after use. Use LocUtil.clone before passing to other API. */
-    final Location useLoc = new Location(null, 0, 0, 0); 
-    final Location useBedLeaveLoc = new Location(null, 0, 0, 0);
-    final Location useChangeWorldLoc = new Location(null, 0, 0, 0);
-    final Location useDeathLoc = new Location(null, 0, 0, 0);
-    final Location useFallLoc = new Location(null, 0, 0, 0);
-    final Location useJoinLoc = new Location(null, 0, 0, 0);
-    final Location useLeaveLoc = new Location(null, 0, 0, 0);
-    final Location useToggleFlightLoc = new Location(null, 0, 0, 0);
-    final Location useTickLoc = new Location(null, 0, 0, 0);
 
     /** Auxiliary functionality. */
     private final AuxMoving aux = NCPAPIProvider.getNoCheatPlusAPI().getGenericInstance(AuxMoving.class);
@@ -246,7 +236,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
             // Check if the player has to be reset.
             // To "cancel" the event, we teleport the player.
             Location newTo = null;
-            final Location loc = player.getLocation(useBedLeaveLoc);
+            final Location loc = player.getLocation();
             final PlayerMoveInfo moveInfo = aux.usePlayerMoveInfo();
             moveInfo.set(player, loc, null, cc.yOnGround);
             final boolean sfCheck = MovingUtil.shouldCheckSurvivalFly(player, moveInfo.from, moveInfo.to, data, cc, pData);
@@ -264,8 +254,6 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
                 // DO use moveInfo.from as moveInfo.set(player, loc, null, cc.yOnGround); was "To" nulled
                 noFall.checkDamage(player, y, moveInfo.from, data, pData);
             }
-            // Cleanup
-            useBedLeaveLoc.setWorld(null);
             // Teleport.
             data.prepareSetBack(newTo);  
             SchedulerHelper.teleportEntity(player, newTo, BridgeMisc.TELEPORT_CAUSE_CORRECTION_OF_POSITION);
@@ -314,7 +302,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         final MovingData data = pData.getGenericInstance(MovingData.class);
         final MovingConfig cc = pData.getGenericInstance(MovingConfig.class);
         data.clearMostMovingCheckData();
-        final Location loc = player.getLocation(useChangeWorldLoc);
+        final Location loc = player.getLocation();
         data.setSetBack(loc);
         if (cc.loadChunksOnWorldChange) {
             MovingUtil.ensureChunksLoaded(player, loc, "world change", data, cc, pData);
@@ -325,7 +313,6 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         if (cc.enforceLocation) {
             playersEnforce.add(player.getName());
         }
-        useChangeWorldLoc.setWorld(null);
     }
     
     // NOTE: IgnoreCancelled = true?
@@ -358,16 +345,14 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         final MovingData data = pData.getGenericInstance(MovingData.class);
         final MovingConfig cc = pData.getGenericInstance(MovingConfig.class);
         final PlayerMoveInfo moveInfo = aux.usePlayerMoveInfo();
-        final Location loc = player.getLocation(useToggleFlightLoc);
+        final Location loc = player.getLocation();
         moveInfo.set(player, loc, null, cc.yOnGround);
         if (!MovingUtil.shouldCheckSurvivalFly(player, moveInfo.from, moveInfo.to, data, cc, pData) 
             || BlockProperties.isOnGroundOrResetCond(player, loc, cc.yOnGround)) {
-            useToggleFlightLoc.setWorld(null);
             aux.returnPlayerMoveInfo(moveInfo);
             return;
         }
         aux.returnPlayerMoveInfo(moveInfo);
-        useToggleFlightLoc.setWorld(null);
         data.addVelocity(player, cc, 0.0, 0.3, 0.0, VelocityFlags.FAKED);
     }
 
@@ -419,9 +404,9 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         final IPlayerData pData = DataManager.getPlayerData(player);
         final MovingData data = pData.getGenericInstance(MovingData.class);
         data.clearMostMovingCheckData();
-        data.setSetBack(player.getLocation(useDeathLoc)); 
-        if (pData.isDebugActive(checkType)) debug(player, "Death: " + player.getLocation(useDeathLoc));
-        useDeathLoc.setWorld(null);
+        final Location location = player.getLocation();
+        data.setSetBack(location);
+        if (pData.isDebugActive(checkType)) debug(player, "Death: " + location);
     }
 
 
@@ -699,7 +684,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
     }
 
 
-    /** MONITOR level PlayerMoveEvent. Uses useLoc. */
+    /** MONITOR level PlayerMoveEvent. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = false)
     public void onPlayerMoveMonitor(final PlayerMoveEvent event) {
         // TODO: Use stored move data to verify if from/to have changed (thus a teleport will result, possibly a minor issue due to the teleport).
@@ -722,9 +707,8 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         final int tick = TickTask.getTick();
         final MovingConfig mCc = pData.getGenericInstance(MovingConfig.class);
         if (!event.isCancelled()) {
-            final Location pLoc = player.getLocation(useLoc);
+            final Location pLoc = player.getLocation();
             onMoveMonitorNotCancelled(player, TrigUtil.isSamePosAndLook(pLoc, from) ? from : pLoc, event.getTo(), now, tick, data, mData, mCc, pData);
-            useLoc.setWorld(null);
         }
         else onCancelledMove(player, from, tick, now, mData, mCc, data, pData);
     }
@@ -1919,10 +1903,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
 
 
     /**
-     * Uses useLoc if in vehicle.
      * 
-     * @param from Might use useLoc, but will reset it, if in vehicle.
-     * @param to Do not use useLoc for this.
      */
     private void onMoveMonitorNotCancelled(final Player player, final Location from, final Location to, 
                                            final long now, final long tick, final CombinedData data, 
@@ -1933,9 +1914,8 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         // TODO: maybe even not count vehicles at all ?
         if (player.isInsideVehicle()) {
             // TODO: refine (!).
-            final Location ref = player.getVehicle().getLocation(useLoc);
+            final Location ref = player.getVehicle().getLocation();
             aux.resetPositionsAndMediumProperties(player, ref, mData, mCc); // TODO: Consider using to and intercept cheat attempts in another way.
-            useLoc.setWorld(null);
             mData.updateTrace(player, to, tick, mcAccess.getHandle()); // TODO: Can you become invincible by sending special moves?
         }
         else if (!from.getWorld().getName().equals(toWorldName)) {
@@ -2109,7 +2089,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         final MovingConfig cc = pData.getGenericInstance(MovingConfig.class);
         final PlayerMoveInfo moveInfo = aux.usePlayerMoveInfo();
         final double yOnGround = Math.max(cc.noFallyOnGround, cc.yOnGround);
-        final Location loc = player.getLocation(useFallLoc);
+        final Location loc = player.getLocation();
         moveInfo.set(player, loc, null, yOnGround);
         final PlayerLocation pLoc = moveInfo.from;
         pLoc.collectBlockFlags(yOnGround);
@@ -2117,7 +2097,6 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         if (event.isCancelled() || !MovingUtil.shouldCheckSurvivalFly(player, pLoc, moveInfo.to, data, cc, pData) 
             || !noFall.isEnabled(player, pData)) {
             data.clearNoFallData();
-            useFallLoc.setWorld(null);
             aux.returnPlayerMoveInfo(moveInfo);
             return;
         }
@@ -2156,7 +2135,6 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
                     if (dataDamage <= 0.0) {
                         // Cancel the event.
                         event.setCancelled(true);
-                        useFallLoc.setWorld(null);
                         aux.returnPlayerMoveInfo(moveInfo);
                         return;
                     }
@@ -2208,8 +2186,6 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
             }
         }
         // Entity fall-distance should be reset elsewhere.
-        // Cleanup.
-        useFallLoc.setWorld(null);
     }
 
 
@@ -2224,9 +2200,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
     @Override
     public void playerJoins(final Player player) {
         final IPlayerData pData = DataManager.getPlayerData(player);
-        dataOnJoin(player, player.getLocation(useJoinLoc), false, pData.getGenericInstance(MovingData.class), pData.getGenericInstance(MovingConfig.class), pData.isDebugActive(checkType));
-        // Cleanup.
-        useJoinLoc.setWorld(null);
+        dataOnJoin(player, player.getLocation(), false, pData.getGenericInstance(MovingData.class), pData.getGenericInstance(MovingConfig.class), pData.isDebugActive(checkType));
     }
 
 
@@ -2236,7 +2210,6 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
      * <li>data.clearFlyData()</li>
      * <li>data.setSetBack(...)</li>
      * 
-     * @param loc Can be useLoc (!).
      */
     private void dataOnJoin(Player player, Location loc, boolean isRespawn, MovingData data, MovingConfig cc, final boolean debug) {
         final int tick = TickTask.getTick();
@@ -2317,7 +2290,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
     public void playerLeaves(final Player player) {
         final IPlayerData pData = DataManager.getPlayerData(player);
         final MovingData data = pData.getGenericInstance(MovingData.class);
-        final Location loc = player.getLocation(useLeaveLoc);
+        final Location loc = player.getLocation();
         // Debug logout.
         if (pData.isDebugActive(checkType)) {
             StaticLog.logInfo("Player " + player.getName() + " leaves at location: " + loc.toString());
@@ -2360,9 +2333,12 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
                                 else {
                                     StaticLog.logInfo("Set back player " + player.getName() + ": " + LocUtil.simpleFormat(refLoc));
                                     data.prepareSetBack(refLoc);
-                                    if (!SchedulerHelper.teleportEntity(player, refLoc, BridgeMisc.TELEPORT_CAUSE_CORRECTION_OF_POSITION)) {
-                                        StaticLog.logWarning("FAILED to set back player " + player.getName());
-                                    }
+                                    SchedulerHelper.teleportEntity(player, refLoc, BridgeMisc.TELEPORT_CAUSE_CORRECTION_OF_POSITION)
+                                            .whenComplete((success, error) -> {
+                                                if (!Boolean.TRUE.equals(success)) {
+                                                    StaticLog.logWarning("FAILED to set back player " + player.getName());
+                                                }
+                                            });
                                 }
                             }
                         }
@@ -2370,7 +2346,6 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
                 }
             }
         }
-        useLeaveLoc.setWorld(null);
         noFall.onLeave(player, data, pData);
         // TODO: Add a method for ordinary presence-change resetting (use in join + leave).
         data.onPlayerLeave();
@@ -2394,14 +2369,11 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
             // Only check every so and so ticks.
             checkOnTickHover();
         }
-        // Cleanup.
-        useTickLoc.setWorld(null);
     }
 
 
     /**
      * Check for hovering.<br>
-     * NOTE: Makes use of useLoc, without resetting it.
      */
     private void checkOnTickHover() {
         final List<String> rem = new ArrayList<String>(hoverTicks.size()); // Pessimistic.
@@ -2455,7 +2427,6 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
     /**
      * Legacy check: Enforce location of players, in case of inconsistencies.
      * First move exploit / possibly vehicle leave.<br>
-     * NOTE: Makes use of useLoc, without resetting it.
      */
     private void checkOnTickPlayersEnforce() {
         final List<String> rem = new ArrayList<String>(playersEnforce.size()); // Pessimistic.
@@ -2470,7 +2441,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
                 continue;
             }
             final MovingData data = DataManager.getGenericInstance(player, MovingData.class);
-            final Location newTo = enforceLocation(player, player.getLocation(useTickLoc), data);
+            final Location newTo = enforceLocation(player, player.getLocation(), data);
             if (newTo != null) {
                 data.prepareSetBack(newTo);
                 SchedulerHelper.teleportEntity(player, newTo, BridgeMisc.TELEPORT_CAUSE_CORRECTION_OF_POSITION);
@@ -2502,9 +2473,8 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
      */
     private boolean checkHover(final Player player, final MovingData data, final MovingConfig cc, final IPlayerData pData, final PlayerMoveInfo info) {
         // Check if player is on ground.
-        final Location loc = player.getLocation(useTickLoc); // useLoc.setWorld(null) is done in onTick.
+        final Location loc = player.getLocation();
         info.set(player, loc, null, cc.yOnGround);
-        // (Could use useLoc of MoveInfo here. Note orderm though.)
         final boolean res;
         // TODO: Collect flags, more margin ?
         final int loaded = info.from.ensureChunksLoaded();

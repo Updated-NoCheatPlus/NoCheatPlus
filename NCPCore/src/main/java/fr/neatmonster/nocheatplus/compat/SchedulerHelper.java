@@ -16,7 +16,6 @@ package fr.neatmonster.nocheatplus.compat;
 
 import java.lang.reflect.Method;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 import org.bukkit.Bukkit;
@@ -25,6 +24,7 @@ import org.bukkit.Server;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.Plugin;
 
 import fr.neatmonster.nocheatplus.utilities.ReflectionUtil;
@@ -37,10 +37,11 @@ import fr.neatmonster.nocheatplus.utilities.ReflectionUtil;
 public class SchedulerHelper {
 
     private static final boolean RegionizedServer = ReflectionUtil.getClass("io.papermc.paper.threadedregions.RegionizedServer") != null;
-    // private static final Class<?> AsyncScheduler = ReflectionUtil.getClass("io.papermc.paper.threadedregions.scheduler.AsyncScheduler");
+    private static final Class<?> AsyncScheduler = ReflectionUtil.getClass("io.papermc.paper.threadedregions.scheduler.AsyncScheduler");
     private static final Class<?> GlobalRegionScheduler = ReflectionUtil.getClass("io.papermc.paper.threadedregions.scheduler.GlobalRegionScheduler");
     private static final Class<?> EntityScheduler = ReflectionUtil.getClass("io.papermc.paper.threadedregions.scheduler.EntityScheduler");
-    private static final boolean isFoliaServer = RegionizedServer && GlobalRegionScheduler != null && EntityScheduler != null; // && AsyncScheduler != null
+    private static final Class<?> ScheduledTask = ReflectionUtil.getClass("io.papermc.paper.threadedregions.scheduler.ScheduledTask");
+    private static final boolean isFoliaServer = RegionizedServer;
     private static final Method Bukkit_isOwnedByCurrentRegionLocation = ReflectionUtil.getMethod(Bukkit.class, "isOwnedByCurrentRegion", Location.class);
     private static final Method Bukkit_isOwnedByCurrentRegionLocationRadius = ReflectionUtil.getMethod(Bukkit.class, "isOwnedByCurrentRegion", Location.class, int.class);
     private static final Method Bukkit_isOwnedByCurrentRegionWorldChunk = ReflectionUtil.getMethod(Bukkit.class, "isOwnedByCurrentRegion", World.class, int.class, int.class);
@@ -120,8 +121,9 @@ public class SchedulerHelper {
         }
         final int chunkX = blockX >> 4;
         final int chunkZ = blockZ >> 4;
-        if (squareRadiusChunks > 0 && Bukkit_isOwnedByCurrentRegionWorldChunkRadius != null) {
-            return invokeOwnershipCheck(Bukkit_isOwnedByCurrentRegionWorldChunkRadius, world, chunkX, chunkZ, squareRadiusChunks);
+        if (squareRadiusChunks != 0) {
+            return squareRadiusChunks > 0 && Bukkit_isOwnedByCurrentRegionWorldChunkRadius != null
+                    && invokeOwnershipCheck(Bukkit_isOwnedByCurrentRegionWorldChunkRadius, world, chunkX, chunkZ, squareRadiusChunks);
         }
         if (Bukkit_isOwnedByCurrentRegionWorldChunk != null) {
             return invokeOwnershipCheck(Bukkit_isOwnedByCurrentRegionWorldChunk, world, chunkX, chunkZ);
@@ -156,35 +158,27 @@ public class SchedulerHelper {
     }
     
     /**
-     * Executes an asynchronous task, either using Bukkit's scheduler or Java's thread execution if the server is running Folia.
+     * Schedules asynchronous work through the server.
      *
      * @param plugin The plugin that owns the task.
-     * @param run    The task to execute, represented as a consumer that accepts an object (or {@code null} for Paper/Spigot).
-     * @return An integer task ID for Paper/Spigot, or a {@code Thread} object for Folia (returns {@code null} if scheduling fails).
+     * @param run The task to execute.
+     * @return A Bukkit task ID or a Folia scheduled task.
      */
     public static Object runTaskAsync(Plugin plugin, Consumer<Object> run) {
         if (!isFoliaServer) {
             return Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> run.accept(null)).getTaskId();
         }
-        // Folia async scheduler signatures have moved across builds; these callers already do async-safe work.
-        //try {
-        //    Method getSchedulerMethod = ReflectionUtil.getMethodNoArgs(Server.class, "getAsyncScheduler", AsyncScheduler);
-        //    Object asyncScheduler = getSchedulerMethod.invoke(Bukkit.getServer());
-
-        //    Class<?> schedulerClass = asyncScheduler.getClass();
-        //    Method executeMethod = schedulerClass.getMethod("runNow", Plugin.class, Consumer.class);
-
-        //    Object taskInfo = executeMethod.invoke(asyncScheduler, plugin, run);
-        //    return taskInfo;
-        //}
-        //catch (Exception e) {
-            // Second attempt, should be happening during onDisable calling from BukkitLogNodeDispatcher
-            Thread thread = Executors.defaultThreadFactory().newThread(() -> run.accept(null));
-            thread.start();
-            return thread;
-        //}
+        try {
+            Object scheduler = Server.class.getMethod("getAsyncScheduler").invoke(Bukkit.getServer());
+            return AsyncScheduler.getMethod("runNow", Plugin.class, Consumer.class).invoke(scheduler, plugin, run);
+        } catch (ReflectiveOperationException e) {
+            if (!plugin.isEnabled()) {
+                throw new IllegalPluginAccessException("Cannot schedule an asynchronous task for a disabled plugin");
+            }
+            throw new IllegalStateException("Could not schedule a Folia asynchronous task", e);
+        }
     }
-    
+
     /**
      * Schedules a synchronous task to run as soon as possible, using either Bukkit's scheduler or Folia's global region scheduler.
      *
@@ -200,8 +194,7 @@ public class SchedulerHelper {
             Method getSchedulerMethod = ReflectionUtil.getMethodNoArgs(Server.class, "getGlobalRegionScheduler", GlobalRegionScheduler);
             Object syncScheduler = getSchedulerMethod.invoke(Bukkit.getServer());
 
-            Class<?> schedulerClass = syncScheduler.getClass();
-            Method executeMethod = schedulerClass.getMethod("run", Plugin.class, Consumer.class);
+            Method executeMethod = GlobalRegionScheduler.getMethod("run", Plugin.class, Consumer.class);
 
             Object taskInfo = executeMethod.invoke(syncScheduler, plugin, run);
             return taskInfo;
@@ -226,15 +219,11 @@ public class SchedulerHelper {
         }
         try {
             Method getSchedulerMethod = ReflectionUtil.getMethodNoArgs(Server.class, "getGlobalRegionScheduler", GlobalRegionScheduler);
-            //ReflectionUtil.invokeMethod(getSchedulerMethod, Bukkit.getServer());
             Object syncScheduler = getSchedulerMethod.invoke(Bukkit.getServer());
 
-            Class<?> schedulerClass = syncScheduler.getClass();
-            //ReflectionUtil.getMethod(schedulerClass, "runAtFixedRate", Plugin.class, Consumer.class, long.class, long.class);
-            Method executeMethod = schedulerClass.getMethod("runAtFixedRate", Plugin.class, Consumer.class, long.class, long.class);
+            Method executeMethod = GlobalRegionScheduler.getMethod("runAtFixedRate", Plugin.class, Consumer.class, long.class, long.class);
 
-            //ReflectionUtil.invokeMethod(executeMethod, syncScheduler, plugin, run, delay, period);
-            Object taskInfo = executeMethod.invoke(syncScheduler, plugin, run, delay, period);
+            Object taskInfo = executeMethod.invoke(syncScheduler, plugin, run, Math.max(1L, delay), period);
             return taskInfo;
         } catch (Exception e) {
             e.printStackTrace();
@@ -258,10 +247,9 @@ public class SchedulerHelper {
             Method getSchedulerMethod = ReflectionUtil.getMethodNoArgs(Server.class, "getGlobalRegionScheduler", GlobalRegionScheduler);
             Object syncScheduler = getSchedulerMethod.invoke(Bukkit.getServer());
 
-            Class<?> schedulerClass = syncScheduler.getClass();
-            Method executeMethod = schedulerClass.getMethod("runDelayed", Plugin.class, Consumer.class, long.class);
+            Method executeMethod = GlobalRegionScheduler.getMethod("runDelayed", Plugin.class, Consumer.class, long.class);
 
-            Object taskInfo = executeMethod.invoke(syncScheduler, plugin, run, delay);
+            Object taskInfo = executeMethod.invoke(syncScheduler, plugin, run, Math.max(1L, delay));
             return taskInfo;
         } catch (Exception e) {
             e.printStackTrace();
@@ -300,10 +288,9 @@ public class SchedulerHelper {
             Method getSchedulerMethod = ReflectionUtil.getMethodNoArgs(Entity.class, "getScheduler", EntityScheduler);
             Object syncEntityScheduler = getSchedulerMethod.invoke(entity);
 
-            Class<?> schedulerClass = syncEntityScheduler.getClass();
-            Method executeMethod = schedulerClass.getMethod("runDelayed", Plugin.class, Consumer.class, Runnable.class, long.class);
+            Method executeMethod = EntityScheduler.getMethod("runDelayed", Plugin.class, Consumer.class, Runnable.class, long.class);
 
-            Object taskInfo = executeMethod.invoke(syncEntityScheduler, plugin, run, retired, delay);
+            Object taskInfo = executeMethod.invoke(syncEntityScheduler, plugin, run, retired, Math.max(1L, delay));
             return taskInfo;
         } catch (Exception e) {
             e.printStackTrace();
@@ -314,22 +301,19 @@ public class SchedulerHelper {
     /**
      * Cancels a scheduled task.
      *
-     * @param task The task to cancel. This can be an integer task ID (for Paper/Spigot), a {@code ScheduledTask} object (for Folia), or a {@code Thread} object.
-     *             Does nothing if the task is {@code null} or a {@code Thread}.
+     * @param task The task to cancel. This can be an integer task ID (for Paper/Spigot), a {@code ScheduledTask} object (for Folia).
+     *             Does nothing if the task is {@code null}.
      */
     public static void cancelTask(Object task) {
         if (task == null) {
             return;
-        }
-        if (task instanceof Thread) {
-            return; // task = null ?
         }
         if (task instanceof Integer) {
             int taskId = (int)task;
             Bukkit.getScheduler().cancelTask(taskId);
         } 
         else {
-            Method cancelMethod = ReflectionUtil.getMethodNoArgs(task.getClass(), "cancel");
+            Method cancelMethod = ReflectionUtil.getMethodNoArgs(ScheduledTask, "cancel");
             ReflectionUtil.invokeMethodNoArgs(cancelMethod, task);
         }
     }
@@ -345,19 +329,11 @@ public class SchedulerHelper {
         } 
         else {
             try {
-                Method getGlobalRegionSchedulerMethod = ReflectionUtil.getMethodNoArgs(Server.class, "getGlobalRegionScheduler", GlobalRegionScheduler);
-                //Method getAsyncSchedulerMethod = ReflectionUtil.getMethodNoArgs(Server.class, "getAsyncScheduler", AsyncScheduler);
-                
-                Object syncScheduler = getGlobalRegionSchedulerMethod.invoke(Bukkit.getServer());
-                //Object asyncScheduler = getAsyncSchedulerMethod.invoke(Bukkit.getServer());
+                Object globalScheduler = Server.class.getMethod("getGlobalRegionScheduler").invoke(Bukkit.getServer());
+                GlobalRegionScheduler.getMethod("cancelTasks", Plugin.class).invoke(globalScheduler, plugin);
 
-                Class<?> schedulerClass = syncScheduler.getClass();
-                Method executeMethod = schedulerClass.getMethod("cancelTasks", Plugin.class);
-                executeMethod.invoke(syncScheduler, plugin);
-                
-                //schedulerClass = asyncScheduler.getClass();
-                //executeMethod = schedulerClass.getMethod("cancelTasks", Plugin.class);
-                //executeMethod.invoke(asyncScheduler, plugin);
+                Object asyncScheduler = Server.class.getMethod("getAsyncScheduler").invoke(Bukkit.getServer());
+                AsyncScheduler.getMethod("cancelTasks", Plugin.class).invoke(asyncScheduler, plugin);
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -366,33 +342,28 @@ public class SchedulerHelper {
     
     
     /**
-     * Teleports an entity asynchronously if the server is running Folia.
-     *
-     * @param entity The entity to teleport.
-     * @param loc    The target location.
-     * @param cause  The cause of the teleport (from the {@code TeleportCause} enum).
-     * @return {@code true} if the teleportation was successful, {@code false} otherwise.
+     * Teleports through Folia's region-aware API. On Bukkit and Paper the
+     * teleport runs immediately, and the returned future is already complete.
      */
     @SuppressWarnings("unchecked")
-    public static boolean teleportEntity(Entity entity, Location loc, TeleportCause cause) {
+    public static CompletableFuture<Boolean> teleportEntity(Entity entity, Location loc, TeleportCause cause) {
         if (!isFoliaServer) {
-            return entity.teleport(loc, cause);
+            return CompletableFuture.completedFuture(entity.teleport(loc, cause));
         }
         try {
-            Method teleportAsyncMethod = ReflectionUtil.getMethod(Entity.class, "teleportAsync", Location.class, TeleportCause.class);
-            Object result = ReflectionUtil.invokeMethod(teleportAsyncMethod, entity, loc, cause);
-            CompletableFuture<Boolean> res = (CompletableFuture<Boolean>) result;
-            return res.get();
-        } catch (Exception e) {
-            e.printStackTrace();
+            Method method = Entity.class.getMethod("teleportAsync", Location.class, TeleportCause.class);
+            return (CompletableFuture<Boolean>) method.invoke(entity, loc.clone(), cause);
+        } catch (ReflectiveOperationException e) {
+            CompletableFuture<Boolean> failure = new CompletableFuture<>();
+            failure.completeExceptionally(e);
+            return failure;
         }
-        return false;
     }
-    
+
     /**
      * Checks if a given task is scheduled.
      *
-     * @param task The task to check. This can be an integer task ID (for Paper/Spigot), a {@code ScheduledTask} object (for Folia), or a {@code Thread} object.
+     * @param task The task to check. This can be an integer task ID (for Paper/Spigot), a {@code ScheduledTask} object (for Folia).
      * @return {@code true} if the task is scheduled, {@code false} otherwise.
      */
     public static boolean isTaskScheduled(Object task) {

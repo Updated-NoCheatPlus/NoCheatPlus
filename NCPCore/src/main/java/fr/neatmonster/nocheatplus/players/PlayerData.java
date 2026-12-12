@@ -19,13 +19,17 @@ import java.util.Map.Entry;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
 
 import fr.neatmonster.nocheatplus.NCPAPIProvider;
 import fr.neatmonster.nocheatplus.checks.CheckType;
+import fr.neatmonster.nocheatplus.compat.SchedulerHelper;
 import fr.neatmonster.nocheatplus.compat.AlmostBoolean;
 import fr.neatmonster.nocheatplus.compat.versions.ClientVersion;
 import fr.neatmonster.nocheatplus.components.config.value.OverrideType;
@@ -164,6 +168,7 @@ public class PlayerData implements IPlayerData {
     private boolean requestUpdateInventory = false;
     private boolean requestItemUseResync = false;
     private boolean requestPlayerSetBack = false;
+    private final AtomicBoolean regionSetBackScheduled = new AtomicBoolean();
     private int versionID = -1;
     private ClientVersion clientVersion = ClientVersion.UNKNOWN;
     private boolean sneaking = false;
@@ -859,12 +864,30 @@ public class PlayerData implements IPlayerData {
 
     @Override
     public void requestPlayerSetBack() {
+        if (SchedulerHelper.isFoliaServer()) {
+            final Player player = DataManager.getPlayer(playerId);
+            final Plugin plugin = Bukkit.getPluginManager().getPlugin("NoCheatPlus");
+            if (player != null && plugin != null && plugin.isEnabled()
+                    && regionSetBackScheduled.compareAndSet(false, true)) {
+                Object task = SchedulerHelper.runSyncTaskForEntity(player, plugin, ignored -> {
+                    regionSetBackScheduled.set(false);
+                    MovingUtil.processStoredSetBack(player, "Player set back on tick: ", this);
+                }, () -> regionSetBackScheduled.set(false));
+                if (!SchedulerHelper.isTaskScheduled(task)) {
+                    regionSetBackScheduled.set(false);
+                }
+            }
+            return;
+        }
         this.requestPlayerSetBack = true;
         registerFrequentPlayerTask();
     }
 
     @Override
     public boolean isPlayerSetBackScheduled() {
+        if (SchedulerHelper.isFoliaServer()) {
+            return regionSetBackScheduled.get();
+        }
         return this.requestPlayerSetBack && (frequentPlayerTaskShouldBeScheduled || isFrequentPlayerTaskScheduled());
     }
 
