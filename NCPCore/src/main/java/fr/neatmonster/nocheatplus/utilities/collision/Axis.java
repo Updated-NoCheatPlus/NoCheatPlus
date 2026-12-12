@@ -16,6 +16,7 @@ package fr.neatmonster.nocheatplus.utilities.collision;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 
 import fr.neatmonster.nocheatplus.compat.blocks.changetracker.BlockChangeTracker;
@@ -54,6 +55,16 @@ public enum Axis {
     public static class RichAxisData {
         public Axis priority;
         public BlockChangeTracker.Direction dirExclusion;
+        /**
+         * Axes closed because the interacted block sits inside a bars L.
+         * {@code _} closes Z, {@code |} closes X. Unlike {@link #dirExclusion} these
+         * are not cleared, so a later step on the other axis, a jump, or a step
+         * back onto the closed side does not open them again.
+         */
+        public final EnumSet<BlockChangeTracker.Direction> closedBars = EnumSet.noneOf(BlockChangeTracker.Direction.class);
+        /** Block being interacted with. The L-corner test uses this, not the eye. */
+        public int targetX, targetY, targetZ;
+        public boolean hasTarget;
         public RichAxisData(Axis priority, BlockChangeTracker.Direction dirExclusion) {
             this.priority = priority;
             this.dirExclusion = dirExclusion;

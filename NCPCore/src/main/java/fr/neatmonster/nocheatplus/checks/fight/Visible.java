@@ -130,6 +130,10 @@ public class Visible extends Check {
             // To avoid redundant processing...
             Set<BlockCoord> visited = new HashSet<>();
             RichAxisData axisData = new RichAxisData(Axis.NONE, Direction.NONE);
+            axisData.targetX = damagedToBlockX;
+            axisData.targetY = damagedToBlockY;
+            axisData.targetZ = damagedToBlockZ;
+            axisData.hasTarget = true;
             do {
                 alternativePathExists = false;
                 // Gather all neighbouring blocks that can be interacted with, starting from the origin block and the given direction.
@@ -141,7 +145,13 @@ public class Visible extends Check {
                         // It can.
                         if (TrigUtil.isSameBlock(neighbor.getX(), neighbor.getY(), neighbor.getZ(), eyeX, eyeY, eyeZ)) {
                             // Attacker is interacting with the block their head is in, allow the hit.
-                            cancel = false;
+                            // Not when that block is still outside a closed bars L.
+                            if (CollisionUtil.eyeOutsideClosedBars(axisData, eyeX, eyeY, eyeZ)) {
+                                cancel = true;
+                                alternativePathExists = false;
+                            } else {
+                                cancel = false;
+                            }
                             break;
                         }
                         // This block has been processed, add it to the list so that we don't check it again.
@@ -154,6 +164,11 @@ public class Visible extends Check {
                         // If false, it means that this path allows the player to see the attacked entity, so no further looping is needed.
                         // If true, this updated path would lead to a collision, and the loop is allowed to continue to inspect further paths.
                         cancel = rayTracing.collides();
+                        if (!cancel && CollisionUtil.eyeOutsideClosedBars(axisData, eyeX, eyeY, eyeZ)) {
+                            cancel = true;
+                            alternativePathExists = false;
+                            break;
+                        }
                         // Update the source block and the direction.
                         sourceBlock = new BlockCoord(neighbor.getX(), neighbor.getY(), neighbor.getZ());
                         // The direction is then updated from the attacker's eye to this neighbour block

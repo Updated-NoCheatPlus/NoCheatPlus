@@ -152,6 +152,10 @@ public class Visible extends Check {
                 boolean mightEdgeInteraction = true;
                 Set<BlockCoord> visited = new HashSet<BlockCoord>();
                 RichAxisData axisData = new RichAxisData(Axis.NONE, Direction.NONE);
+                axisData.targetX = blockX;
+                axisData.targetY = blockY;
+                axisData.targetZ = blockZ;
+                axisData.hasTarget = true;
                 if (Math.abs(face.getModX()) > 0) {
                     axisData.priority = Axis.X_AXIS; 
                 }
@@ -166,7 +170,6 @@ public class Visible extends Check {
                  * After lots of reports telling that randomly flagged with old one, this was made.
                  * Rather fixing look after interact packets, hidden micro-moves for in sight check.
                  * This just check with obstacles from player's eyes to the block they are interacting. Is it possible at all?
-                 * Since it doesn't have correct line of sight, handle special blocks like stairs can be problematic.
                  * Bedrock Edition compatible! Players playing on touch screen and interact blocks ~60 degree off from their look.
                  */
                 do {
@@ -176,6 +179,11 @@ public class Visible extends Check {
                             && CollisionUtil.correctDir(neighbor.getY(), blockY, Location.locToBlock(eyeY)) 
                             && !visited.contains(neighbor)) {
                             if (TrigUtil.isSameBlock(neighbor.getX(), neighbor.getY(), neighbor.getZ(), eyeX, eyeY, eyeZ)) {
+                                if (CollisionUtil.eyeOutsideClosedBars(axisData, eyeX, eyeY, eyeZ)) {
+                                    collides = true;
+                                    canContinue = false;
+                                    break;
+                                }
                                 collides = false;
                                 break;
                             }
@@ -184,6 +192,11 @@ public class Visible extends Check {
                             rayTracing.loop();
                             canContinue = true;
                             collides = rayTracing.collides();
+                            if (!collides && CollisionUtil.eyeOutsideClosedBars(axisData, eyeX, eyeY, eyeZ)) {
+                                collides = true;
+                                canContinue = false;
+                                break;
+                            }
                             bc = new BlockCoord(neighbor.getX(), neighbor.getY(), neighbor.getZ());
                             direction = new Vector(eyeX - neighbor.getX(), eyeY - neighbor.getY(), eyeZ - neighbor.getZ()).normalize();
                             break;

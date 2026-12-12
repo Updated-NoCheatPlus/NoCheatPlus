@@ -150,6 +150,12 @@ public class MapUtil {
             allowX = !(excludeDir == BlockChangeTracker.Direction.X_NEG && stepX < 0 || excludeDir == BlockChangeTracker.Direction.X_POS && stepX > 0);
             allowY = !(excludeDir == BlockChangeTracker.Direction.Y_NEG && stepY < 0 || excludeDir == BlockChangeTracker.Direction.Y_POS && stepY > 0);
             allowZ = !(excludeDir == BlockChangeTracker.Direction.Z_NEG && stepZ < 0 || excludeDir == BlockChangeTracker.Direction.Z_POS && stepZ > 0);
+            // Both legs of an L stay closed for the rest of this walk.
+            for (final BlockChangeTracker.Direction barDir : axisData.closedBars) {
+                allowX = allowX && !(barDir == BlockChangeTracker.Direction.X_NEG && stepX < 0 || barDir == BlockChangeTracker.Direction.X_POS && stepX > 0);
+                allowY = allowY && !(barDir == BlockChangeTracker.Direction.Y_NEG && stepY < 0 || barDir == BlockChangeTracker.Direction.Y_POS && stepY > 0);
+                allowZ = allowZ && !(barDir == BlockChangeTracker.Direction.Z_NEG && stepZ < 0 || barDir == BlockChangeTracker.Direction.Z_POS && stepZ > 0);
+            }
         }
         // If priorityAxis is specified, add the neighboring block along that axis first.
         switch (priorityAxis) {

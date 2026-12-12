@@ -659,8 +659,7 @@ public class CollisionUtil {
     }
 
     /**
-     * Workaround to handle false positive and bypass of semi ray-tracing when processing through none full blocks
-     * Dirty validation due to not knowing correct line of sight
+     * Whether the interaction ray may continue from {@code lastBlock} into the block at (x, y, z).
      *
      * @param rayTracing
      * @param blockCache
@@ -687,10 +686,8 @@ public class CollisionUtil {
         // 0: Early returns     //
         //////////////////////////
         // Access the bounds of the next block at the currently displaced coordinate point.
-        double[] nextBlockBB = blockCache.getBounds(x, y, z);
-        final Material nextMat = blockCache.getType(x, y, z);
-        final long nextFlags = BlockFlags.getBlockFlags(nextMat);
-        if (nextBlockBB == null || canPassThroughWorkAround(blockCache, x, y, z, direction, eyeX, eyeY, eyeZ, eyeHeight)) {
+        double[] nextBlockBB = blockCache.getVisualBounds(x, y, z);
+        if (canPassThroughWorkAround(blockCache, x, y, z, direction, eyeX, eyeY, eyeZ, eyeHeight)) {
             return true;
         }
         // NOTE: Only one of them will be 1 at a time
@@ -699,76 +696,6 @@ public class CollisionUtil {
         int dx = x - lastBlock.getX();
         int dz = z - lastBlock.getZ();
         
-        ////////////////////////
-        /// 1: Set axis data  //
-        ////////////////////////
-        // Access the bounds of the last block at the last given coordinate point.
-        double[] lastBlockBB = blockCache.getBounds(lastBlock.getX(), lastBlock.getY(), lastBlock.getZ());
-        // This is to "improve" readability just a bit... Access all bounds in the array.
-        double minX = nextBlockBB[0];
-        double minY = nextBlockBB[1];
-        double minZ = nextBlockBB[2];
-        double maxX = nextBlockBB[3];
-        double maxY = nextBlockBB[4];
-        double maxZ = nextBlockBB[5];
-        double lastMinX = -1;
-        double lastMinY = -1;
-        double lastMinZ = -1;
-        double lastMaxX = -1;
-        double lastMaxY = -1;
-        double lastMaxZ = -1;
-        // Slab/door/trap door fix(3/3): Bypass : Can't interact through other side of block from one side
-        if (lastBlockBB != null) {
-            lastMinX = lastBlockBB[0];
-            lastMinY = lastBlockBB[1];
-            lastMinZ = lastBlockBB[2];
-            lastMaxX = lastBlockBB[3];
-            lastMaxY = lastBlockBB[4];
-            lastMaxZ = lastBlockBB[5];
-            if (axisData != null) {
-                // If there's any y distance...
-                if (dy != 0.0) {
-                    // Condition: XZ of two block is full, Y is contain in other block
-                    if (minY == 0.0 && maxY == 1.0 && minZ == 0.0 && maxZ == 1.0 // Full block height - full z length
-                        && lastMinY == 0.0 && lastMaxY == 1.0 && lastMinZ == 0.0 && lastMaxZ == 1.0 // Full block height - full z length
-                        && MathUtil.rangeContains(minX, lastMinX, maxX, lastMaxX)) {
-                        axisData.dirExclusion = minX == 0.0 ? Direction.X_NEG : maxX == 1.0 ? Direction.X_POS : Direction.NONE;
-                    }
-                    if (minY == 0.0 && maxY == 1.0 && minX == 0.0 && maxX == 1.0
-                        && lastMinY == 0.0 && lastMaxY == 1.0 && lastMinX == 0.0 && lastMaxX == 1.0
-                        && MathUtil.rangeContains(minZ, lastMinZ, maxZ, lastMaxZ)) {
-                        axisData.dirExclusion = minZ == 0.0 ? Direction.Z_NEG : maxZ == 1.0 ? Direction.Z_POS : Direction.NONE;
-                    }
-                }
-                // If there's any distance on the x-axis...
-                if (dx != 0.0) {
-                    if (minX == 0.0 && maxX == 1.0 && minZ == 0.0 && maxZ == 1.0 // Full block length 
-                        && lastMinX == 0.0 && lastMaxX == 1.0 && lastMinZ == 0.0 && lastMaxZ == 1.0 // Full block length 
-                        && MathUtil.rangeContains(minY, lastMinY, maxY, lastMaxY)) {
-                        axisData.dirExclusion = minY == 0.0 ? Direction.Y_NEG : maxY == 1.0 ? Direction.Y_POS : Direction.NONE;
-                    }
-                    if (minY == 0.0 && maxY == 1.0 && minX == 0.0 && maxX == 1.0
-                        && lastMinY == 0.0 && lastMaxY == 1.0 && lastMinX == 0.0 && lastMaxX == 1.0
-                        && MathUtil.rangeContains(minZ, lastMinZ, maxZ, lastMaxZ)) {
-                        axisData.dirExclusion = minZ == 0.0 ? Direction.Z_NEG : maxZ == 1.0 ? Direction.Z_POS : Direction.NONE;
-                    }
-                }
-                // If there's any distance on the z-axis.
-                if (dz != 0.0) {
-                    if (minX == 0.0 && maxX == 1.0 && minZ == 0.0 && maxZ == 1.0  // Full block length 
-                        && lastMinX == 0.0 && lastMaxX == 1.0 && lastMinZ == 0.0 && lastMaxZ == 1.0 // Full block length 
-                        && MathUtil.rangeContains(minY, lastMinY, maxY, lastMaxY)) {
-                        axisData.dirExclusion = minY == 0.0 ? Direction.Y_NEG : maxY == 1.0 ? Direction.Y_POS : Direction.NONE;
-                    }
-                    if (minY == 0.0 && maxY == 1.0 && minZ == 0.0 && maxZ == 1.0
-                        && lastMinY == 0.0 && lastMaxY == 1.0 && lastMinZ == 0.0 && lastMaxZ == 1.0
-                        && MathUtil.rangeContains(minX, lastMinX, maxX, lastMaxX)) {
-                        axisData.dirExclusion = minX == 0.0 ? Direction.X_NEG : maxX == 1.0 ? Direction.X_POS : Direction.NONE;
-                    }
-                }
-            }
-        }
-        
         /////////////////////////////////////////////////////////////////////////
         // 2: Ignore initially colliding block(block inside bounding box)      //
         ////////////////////////////////////////////////////////////////////////
@@ -776,147 +703,124 @@ public class CollisionUtil {
             && AxisAlignedBBUtils.isInsideAABBIncludeEdges(x,y,z, sCollidingBox.getX(), sCollidingBox.getY(), sCollidingBox.getZ(), eCollidingBox.getX(), eCollidingBox.getY(), eCollidingBox.getZ())) {
             return true;
         }
-        
-        //////////////////////////////////////////////
-        // 3: Test for raytracing collision         //
-        //////////////////////////////////////////////
-        // Move the end point to nearly end of block
-        double stepX = dx * 0.99;
-        double stepY = dy * 0.99;
-        double stepZ = dz * 0.99;
-        rayTracing.set(lastBlock.getX(), lastBlock.getY(), lastBlock.getZ(), x + stepX, y + stepY, z + stepZ);
-        rayTracing.setIgnoreInitiallyColliding(true);
-        rayTracing.loop();
-        rayTracing.setIgnoreInitiallyColliding(false);
-        if (!rayTracing.collides()) {
-            // Does not collide. The ray can pass through this direction
-            return true;
+
+        // One neighbour step changes a single axis. That axis is the one eliminated for the 2D merge.
+        if (dy == 0 && dx == 0 && dz == 0) return false;
+        final int eliminated = dy != 0 ? 1 : dx != 0 ? 0 : 2;
+        final int step = dy != 0 ? dy : dx != 0 ? dx : dz;
+        final double[] face = ShapeUtils.merge(nextBlockBB, eliminated);
+        final double[] lastBlockBB = blockCache.getVisualBounds(lastBlock.getX(), lastBlock.getY(), lastBlock.getZ());
+        if (!mightEdgeInteraction && ShapeUtils.sealsBoundary(lastBlockBB, nextBlockBB, eliminated, step)) {
+            // The shared face has no opening, e.g. an L followed by its inverted L.
+            return false;
         }
-        
-        // (Ray collided with something in the given direction. Check for special cases/workarounds.)
-        //////////////////////////////////
-        // 4: Handle stairs (corner)    //
-        //////////////////////////////////
-        // Too headache to think out a perfect algorithm
-        if ((nextFlags & BlockFlags.F_STAIRS) != 0) {
-            // Stair is being interacted from side!
-            if (dy == 0.0) {
-                int eyeBlockY = Location.locToBlock(eyeY);
-                // nextBounds[4]: maxY of the slab of the stair
-                // nextBounds[1]: minY of the slab of the stair
-                if (eyeBlockY > y && maxY == 1.0) {
-                    return false;
-                }
-                if (eyeBlockY < y && minY == 0.0) {
-                    return false;
+        if (!ShapeUtils.isFull2D(face, eliminated)) {
+            if (!mightEdgeInteraction) {
+                final double[] both = ShapeUtils.merge(lastBlockBB, ShapeUtils.shift(nextBlockBB, dx, dy, dz), eliminated);
+                if (ShapeUtils.isFull2D(both, eliminated) && axisData != null) {
+                    axisData.dirExclusion = directionAlong(eliminated, step);
                 }
             }
-            if (dx != 0.0) {
-                // first bound is always a slab and will be handle below
-                for (int i = 2; i <= (int)nextBlockBB.length / 6; i++) {
-                    if (nextBlockBB[i*6-4] == 0.0 && nextBlockBB[i*6-1] == 1.0 && (dx < 0 ? nextBlockBB[i*6-3] == 1.0 : nextBlockBB[i*6-6] == 0.0)) {
-                        return false;
-                    }
-                }
-            }
-            if (dz != 0.0) {
-                // first bound is always a slab and will be handle below
-                for (int i = 2; i <= (int)nextBlockBB.length / 6; i++) {
-                    if (nextBlockBB[i*6-6] == 0.0 && nextBlockBB[i*6-3] == 1.0 && (dz < 0 ? nextBlockBB[i*6-1] == 1.0 : nextBlockBB[i*6-4] == 0.0)) {
-                        return false;
-                    }
-                }
-            }
+            // L in the plane: | closes X, _ closes Z. The interacted block sits in that corner.
+            // Allow this step, and do not continue across the spanning bar (Z for the _ bar).
+            excludeAcrossBar(nextBlockBB, axisData, x, z);
+            return true;
         }
 
-        /**
-        * Imagine fully surrounded by full blocks and a slab above
-        * In case bottom, you can't interact things outside slab, nor players outside interact back
-        * In case upper, there is window you can interact block nearby slab but not above the slab, this will false right away
-        */
-        ///////////////////////////////////////////
-        // 5: Handle slabs on each axis          //
-        ///////////////////////////////////////////
-        // Y
-        if (dy != 0.0) {
-            if (minX == 0.0 && maxX == 1.0 && minZ == 0.0 && maxZ == 1.0) {
-                // Slab fix(1/3): False positive: Moving on Y Axis but get obstructed by a slab like block, allow to pass, but not allow to move on Y Axis further
-                if (axisData != null && (dy > 0.0 ? minY != 0.0 : maxY != 1.0)) {
-                    axisData.dirExclusion = dy > 0.0 ? Direction.Y_POS : Direction.Y_NEG;
-                    return true;
-                }
-                return rayTracing.getCollidingAxis() != Axis.Y_AXIS;
-            }
-            // Slab fix(2/3): Bypass: lastBounds is bottom slab and nextBounds is upper slab _-, can't pass through
-            // Condition: not the block trying to interact, Y axis of two block intersect, 
-            return mightEdgeInteraction || lastBlockBB == null || (dy > 0 ? lastMaxY != 1.0 || minY != 0.0 : lastMinY != 0.0 || maxY != 1.0)
-                   // Two block's X axis is full, Sum(exclude overlapping) of two block's Z axis is equal to 1.0
-                   || (
-                          (minX != 0.0 || lastMinX != 0.0 || maxX != 1.0 || lastMaxX != 1.0  
-                          || !MathUtil.equal(MathUtil.getCoveredSpace(lastMinZ, lastMaxZ, minZ, maxZ), 1.0, 0.001))
-                          // Or two block's Z axis is full, Sum(exclude overlapping) of two block's X axis is equal to 1.0
-                          && (minZ != 0.0 || lastMinZ != 0.0 || maxZ != 1.0 || lastMaxZ != 1.0 
-                          || !MathUtil.equal(MathUtil.getCoveredSpace(lastMinX, lastMaxX, minX, maxX), 1.0, 0.001))
-                  );
+        if (ShapeUtils.coversEntry(face, eliminated, step)) {
+            // min == 0 going positive, or max == 1 going negative: the solid starts on the entry face.
+            return false;
         }
-        // X
-        if (dx != 0.0) {
-            if (minY == 0.0 && maxY == 1.0 && minZ == 0.0 && maxZ == 1.0) {
-                if (axisData != null && (dx > 0 ? minX != 0.0 : maxX != 1.0)) {
-                    axisData.dirExclusion = dx > 0 ? Direction.X_POS : Direction.X_NEG;
-                    return true;
-                }
-                return rayTracing.getCollidingAxis() != Axis.X_AXIS;
-            }
-            if (!mightEdgeInteraction && lastBlockBB != null && (dx > 0 ? lastMaxX == 1.0 && minX == 0.0 : lastMinX == 0.0 && maxX==1.0) 
-                && (
-                    minY == 0.0 && lastMinY == 0.0 && maxY == 1.0 && lastMaxY == 1.0 
-                    && MathUtil.equal(MathUtil.getCoveredSpace(lastMinZ, lastMaxZ, minZ, maxZ), 1.0, 0.001) 
-                    || minZ == 0.0 && lastMinZ == 0.0 && maxZ == 1.0 && lastMaxZ == 1.0 
-                    && MathUtil.equal(MathUtil.getCoveredSpace(lastMinY, lastMaxY, minY, maxY), 1.0, 0.001)
-                )) {
-                return false;
-            }
-            return true;
+        // Full plane, but it does not begin on the entry face (a bar sitting in the block).
+        // The step is allowed, and dirExclusion stops a further step on this axis.
+        if (axisData != null) {
+            axisData.dirExclusion = directionAlong(eliminated, step);
+            excludeAcrossBar(nextBlockBB, axisData, x, z);
         }
-        // Z
-        if (dz != 0) {
-            if (minX == 0.0 && maxX == 1.0 && minY == 0.0 && maxY == 1.0) {
-                if (axisData != null && (dz > 0 ? minZ != 0.0 : maxZ != 1.0)) {
-                    axisData.dirExclusion = dz > 0 ? Direction.Z_POS : Direction.Z_NEG;
-                    return true;
-                }
-                return rayTracing.getCollidingAxis() != Axis.Z_AXIS;
+        return true;
+    }
+
+    /**
+     * {@code _} is thin in Z and runs across X, so it closes Z.
+     * {@code |} is thin in X and runs across Z, so it closes X.
+     * The bar has to cross the block. A T stem that only sticks out to one side does not.
+     * A straight wall is one box and still counts. The side away from the interacted block stays closed.
+     */
+    private static void excludeAcrossBar(final double[] shape, final Axis.RichAxisData axisData, final int blockX, final int blockZ) {
+        if (shape == null || axisData == null || !axisData.hasTarget) return;
+        final int dx = blockX - axisData.targetX;
+        final int dz = blockZ - axisData.targetZ;
+        if (dx != 0 && barSpansBlock(shape, 0, 2)) {
+            axisData.closedBars.add(dx > 0 ? Direction.X_POS : Direction.X_NEG);
+        }
+        if (dz != 0 && barSpansBlock(shape, 2, 0)) {
+            axisData.closedBars.add(dz > 0 ? Direction.Z_POS : Direction.Z_NEG);
+        }
+    }
+
+    /**
+     * True when an inset bar on {@code thin} (0 = X, 2 = Z), together with the boxes
+     * that overlap it, covers the other horizontal axis from one side of the block to the other.
+     */
+    private static boolean barSpansBlock(final double[] shape, final int thin, final int along) {
+        final int tMin = thin;
+        final int tMax = thin + 3;
+        final int aMin = along;
+        final int aMax = along + 3;
+        for (int i = 0; i + 5 < shape.length; i += 6) {
+            final double thinSize = shape[i + tMax] - shape[i + tMin];
+            if (thinSize > 0.4) continue;
+            final double colMin = shape[i + tMin];
+            final double colMax = shape[i + tMax];
+            // Doors sit on a face. Walls and bars sit in the middle of the block.
+            if (colMin <= 0.05 || colMax >= 0.95) continue;
+            double alongMin = 1;
+            double alongMax = 0;
+            for (int j = 0; j + 5 < shape.length; j += 6) {
+                if (shape[j + tMax] <= colMin + EPS_BAR || shape[j + tMin] >= colMax - EPS_BAR) continue;
+                alongMin = Math.min(alongMin, shape[j + aMin]);
+                alongMax = Math.max(alongMax, shape[j + aMax]);
             }
-            if (!mightEdgeInteraction && lastBlockBB != null && (dz > 0 ? lastMaxZ == 1.0 && minZ == 0.0 : lastMinZ == 0.0 && maxZ==1.0)
-                    && (minY == 0.0 && lastMinY == 0.0 && maxY == 1.0 && lastMaxY == 1.0 && MathUtil.equal(MathUtil.getCoveredSpace(lastMinX, lastMaxX, minX, maxX), 1.0, 0.001)
-                    || minX == 0.0 && lastMinX == 0.0 && maxX == 1.0 && lastMaxX == 1.0 && MathUtil.equal(MathUtil.getCoveredSpace(lastMinY, lastMaxY, minY, maxY), 1.0, 0.001))) return false;
-            return true;
+            if (alongMin <= 0.05 && alongMax >= 0.95) return true;
         }
         return false;
+    }
+
+    /**
+     * The eye is still on the outside of a closed L leg, so a ray that misses the
+     * thin bar (a sidestep, a jump, or a step back) does not make the target visible.
+     */
+    public static boolean eyeOutsideClosedBars(final Axis.RichAxisData axisData, final double eyeX, final double eyeY, final double eyeZ) {
+        if (axisData == null || !axisData.hasTarget || axisData.closedBars.isEmpty()) return false;
+        final int ex = Location.locToBlock(eyeX);
+        final int ez = Location.locToBlock(eyeZ);
+        for (final Direction dir : axisData.closedBars) {
+            switch (dir) {
+                case X_POS: if (ex > axisData.targetX) return true; break;
+                case X_NEG: if (ex < axisData.targetX) return true; break;
+                case Z_POS: if (ez > axisData.targetZ) return true; break;
+                case Z_NEG: if (ez < axisData.targetZ) return true; break;
+                default: break;
+            }
+        }
+        return false;
+    }
+
+    private static final double EPS_BAR = 1.0E-6;
+
+    private static Direction directionAlong(final int axis, final int step) {
+        switch (axis) {
+            case 0: return step > 0 ? Direction.X_POS : Direction.X_NEG;
+            case 1: return step > 0 ? Direction.Y_POS : Direction.Y_NEG;
+            default: return step > 0 ? Direction.Z_POS : Direction.Z_NEG;
+        }
     }
 
     private static boolean canPassThroughWorkAround(BlockCache blockCache, int blockX, int blockY, int blockZ, Vector direction, double eyeX, double eyeY, double eyeZ, double eyeHeight) {
         final Material mat = blockCache.getType(blockX, blockY, blockZ);
         final long flags = BlockFlags.getBlockFlags(mat);
-        // TODO: (flags & BlockFlags.F_SOLID) == 0?
-        //if ((flags & BlockFlags.F_SOLID) == 0) {
-            // Ignore non solid blocks anyway.
-        //    return true;
-        //}
-        // TODO: Passable in movement doesn't mean passable in interaction(F_INTERACT_PASSABLE?)
-        // To achive this, first, need to change collision system to flag passable block(complicated), 
-        // second add flag F_INTERACT_PASSABLE to ignore block can truly passable, 
-        // third add bounds to BlockCacheBukkit.java
-        if ((flags & (BlockFlags.F_LIQUID | BlockFlags.F_IGN_PASSABLE_CHECK)) != 0) {
+        if ((flags & (BlockFlags.F_LIQUID)) != 0) {
             return true;
-        }
-
-        if ((flags & (BlockFlags.F_THICK_FENCE | BlockFlags.F_THIN_FENCE)) != 0) {
-            // Restore the Y location of player trying to interact
-            int entityBlockY = Location.locToBlock(eyeY - eyeHeight);
-            // if player is close to the block and look up or look down
-            return direction.getY() > 0.76 && entityBlockY > blockY || direction.getY() < -0.76 && entityBlockY < blockY;
         }
         return false;
     }

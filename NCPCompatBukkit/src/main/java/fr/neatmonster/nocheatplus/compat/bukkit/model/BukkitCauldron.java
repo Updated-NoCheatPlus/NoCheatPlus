@@ -78,7 +78,7 @@ public class BukkitCauldron implements BukkitShapeModel {
 
     @Override
     public boolean isCollisionSameVisual(BlockCache blockCache, World world, int x, int y, int z) {
-        // Should be true , but current implementation of Visible check of NCP can't do complex ray-trace for performance wise and technical limitations
+        // Should be true, but current implementation of Visible check of NCP can't do complex ray-trace for performance wise
         return false;
     }
 }
