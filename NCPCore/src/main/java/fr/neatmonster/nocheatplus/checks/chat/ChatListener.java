@@ -86,9 +86,6 @@ public class ChatListener extends CheckListener implements INotifyReload, JoinLe
     /** Commands not to be executed in-game.  */
     private final SimpleCharPrefixTree consoleOnlyCommands = new SimpleCharPrefixTree(); 
 
-    /** Set world to null after use, primary thread only. */
-    private final Location useLoc = new Location(null, 0, 0, 0);
-
     @SuppressWarnings("unchecked")
     public ChatListener() {
         super(CheckType.CHAT);
@@ -278,13 +275,17 @@ public class ChatListener extends CheckListener implements INotifyReload, JoinLe
 
     private boolean checkUntrackedLocation(final Player player, final String message, 
                                            final MovingConfig mcc, final IPlayerData pData) {
-        final Location loc = player.getLocation(useLoc);
+        final Location loc = player.getLocation();
         boolean cancel = false;
         if (MovingUtil.shouldCheckUntrackedLocation(player, loc, pData)) {
             final Location newTo = MovingUtil.checkUntrackedLocation(loc);
             if (newTo != null) {
-                if (mcc.passableUntrackedCommandTryTeleport 
-                    && SchedulerHelper.teleportEntity(player, newTo, BridgeMisc.TELEPORT_CAUSE_CORRECTION_OF_POSITION)) {
+                if (mcc.passableUntrackedCommandTryTeleport && SchedulerHelper.isFoliaServer()) {
+                    // Cancel this attempt while the correction is in flight.
+                    SchedulerHelper.teleportEntity(player, newTo, BridgeMisc.TELEPORT_CAUSE_CORRECTION_OF_POSITION);
+                    cancel = true;
+                } else if (mcc.passableUntrackedCommandTryTeleport
+                    && player.teleport(newTo, BridgeMisc.TELEPORT_CAUSE_CORRECTION_OF_POSITION)) {
                     NCPAPIProvider.getNoCheatPlusAPI().getLogManager().info(Streams.TRACE_FILE, player.getName() + " runs the command '" + message + "' at an untracked location: " + loc + " , teleport to: " + newTo);
                 } 
                 else {
@@ -293,7 +294,6 @@ public class ChatListener extends CheckListener implements INotifyReload, JoinLe
                 }
             }
         }
-        useLoc.setWorld(null); // Cleanup.
         return cancel;
     }
 

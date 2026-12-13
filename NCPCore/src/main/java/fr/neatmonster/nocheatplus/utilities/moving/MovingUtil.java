@@ -492,30 +492,27 @@ public class MovingUtil {
      * 
      * @param player
      * @param debugMessagePrefix
-     * @return True, if the teleport has been successful.
      */
-    public static boolean processStoredSetBack(final Player player, final String debugMessagePrefix, final IPlayerData pData) {
+    public static void processStoredSetBack(final Player player, final String debugMessagePrefix, final IPlayerData pData) {
         final MovingData data = pData.getGenericInstance(MovingData.class);
         final boolean debug = pData.isDebugActive(CheckType.MOVING);
         if (!data.hasTeleported()) {
             if (debug) {
                 CheckUtils.debug(player, CheckType.MOVING, debugMessagePrefix + "No stored location available.");
             }
-            return false;
+            return;
         }
         // (teleported is set.).
 
-        final Location loc = player.getLocation(useLoc);
+        final Location loc = player.getLocation();
         if (data.isTeleportedPosition(loc)) {
             // Skip redundant teleport.
             if (debug) {
                 CheckUtils.debug(player, CheckType.MOVING, debugMessagePrefix + "Skip teleport, player is there, already.");
             }
             data.resetTeleported(); // Not necessary to keep.
-            useLoc.setWorld(null);
-            return false;
+            return;
         }
-        useLoc.setWorld(null);
         // (player is somewhere else.)
 
         // Post-1.9 packet level workaround.
@@ -547,7 +544,7 @@ public class MovingUtil {
                     CheckUtils.debug(player, CheckType.MOVING, debugMessagePrefix + "Skip teleport, having received an ACK for the teleport on packet level. Player is at: " + LocUtil.simpleFormat(loc));
                 }
                 // Keep teleported in data. Subject to debug logs and/or discussion.
-                return false;
+                return;
             }
         }
         // (No ACK received yet.)
@@ -555,15 +552,12 @@ public class MovingUtil {
         // Attempt to teleport.
         final Location teleported = data.getTeleported();
         // (Data resetting is done during PlayerTeleportEvent handling.)
-        if (SchedulerHelper.teleportEntity(player, teleported, BridgeMisc.TELEPORT_CAUSE_CORRECTION_OF_POSITION)) {
-            return true;
-        }
-        else {
-            if (debug) {
-                CheckUtils.debug(player, CheckType.MOVING, "Player set back on tick: Teleport failed.");
-            }
-            return false;
-        }
+        SchedulerHelper.teleportEntity(player, teleported, BridgeMisc.TELEPORT_CAUSE_CORRECTION_OF_POSITION)
+                .whenComplete((success, error) -> {
+                    if (debug && !Boolean.TRUE.equals(success)) {
+                        CheckUtils.debug(player, CheckType.MOVING, "Player set back on tick: Teleport failed.");
+                    }
+                });
     }
 
 

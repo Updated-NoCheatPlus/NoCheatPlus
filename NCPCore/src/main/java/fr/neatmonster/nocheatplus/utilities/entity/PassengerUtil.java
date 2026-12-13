@@ -202,6 +202,16 @@ public class PassengerUtil {
                                        final boolean debug, final Entity[] originalPassengers, final boolean checkPassengers,
                                        final IPlayerData pData) {
         final MovingData data = pData.getGenericInstance(MovingData.class);
+        if (SchedulerHelper.isFoliaServer()) {
+            // Folia moves the vehicle and its current passenger tree as a single operation.
+            SchedulerHelper.teleportEntity(vehicle, location, BridgeMisc.TELEPORT_CAUSE_CORRECTION_OF_POSITION)
+                    .whenComplete((success, error) -> {
+                        if (debug && !Boolean.TRUE.equals(success)) {
+                            CheckUtils.debug(player, CheckType.MOVING_VEHICLE, "Vehicle set back: Teleport failed.");
+                        }
+                    });
+            return;
+        }
         final String pWorld = player.getWorld().getName();
         final String vWorld = vehicle.getWorld() != null ? vehicle.getWorld().getName() : "";
         final boolean vWorldMatchesPWorld = vWorld.equals(pWorld);
@@ -272,7 +282,7 @@ public class PassengerUtil {
                 vehicle.eject(); // NOTE: VehicleExit fires, unknown TP fires.
                 // TODO: Confirm eject worked, handle if not.
                 //vehicleTeleported = vehicle.teleport(LocUtil.clone(location), BridgeMisc.TELEPORT_CAUSE_CORRECTION_OF_POSITION);
-                vehicleTeleported = SchedulerHelper.teleportEntity(vehicle, LocUtil.clone(location), BridgeMisc.TELEPORT_CAUSE_CORRECTION_OF_POSITION);
+                vehicleTeleported = vehicle.teleport(LocUtil.clone(location), BridgeMisc.TELEPORT_CAUSE_CORRECTION_OF_POSITION);
             }
         }
 
@@ -299,7 +309,7 @@ public class PassengerUtil {
                         }
                     }
                     else {
-                        if (SchedulerHelper.teleportEntity(passenger, location, BridgeMisc.TELEPORT_CAUSE_CORRECTION_OF_POSITION)
+                        if (passenger.teleport(location, BridgeMisc.TELEPORT_CAUSE_CORRECTION_OF_POSITION)
                             && vehicleTeleported && TrigUtil.distance(passenger.getLocation(useLoc2), vehicle.getLocation(useLoc)) < 1.5) {
                             if (!handleVehicle.getHandle().addPassenger(passenger, vehicle)) {
                                 // TODO: What?
@@ -340,7 +350,7 @@ public class PassengerUtil {
             final MovingConfig cc = DataManager.getGenericInstance(player, MovingConfig.class);
             // Mask player teleport as a set back.
             data.prepareSetBack(location);
-            playerTeleported = SchedulerHelper.teleportEntity(player, LocUtil.clone(location), BridgeMisc.TELEPORT_CAUSE_CORRECTION_OF_POSITION);
+            playerTeleported = player.teleport(LocUtil.clone(location), BridgeMisc.TELEPORT_CAUSE_CORRECTION_OF_POSITION);
             data.resetTeleported(); // Cleanup, just in case.
             // Workarounds.
             // Allow re-use of certain workarounds. Hack/shouldbedoneelsewhere?
