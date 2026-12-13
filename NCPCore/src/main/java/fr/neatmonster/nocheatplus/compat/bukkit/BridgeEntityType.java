@@ -72,6 +72,7 @@ public class BridgeEntityType {
     public static final EntityType LEASH_KNOT = getFirst("leash_hitch", "leash_knot");
     public static final EntityType ZOMBIFIED_PIGLIN = getFirstNotNull("pig_zombie", "zombified_piglin");
     public static final EntityType WIND_CHARGE = getFirst("wind_charge");
+    public static final EntityType ICE_BALL = getFirst("ice_ball");
     
     public static final Map<EntityType, Double> LEGACY_ENTITY_WIDTH = init();
     
@@ -96,7 +97,8 @@ public class BridgeEntityType {
                     EntityType.SNOWBALL,
                     EYE_OF_ENDER,
                     EXPERIENCE_BOTTLE,
-                    SPLASH_POTION))
+                    SPLASH_POTION,
+                    ICE_BALL))
             
             );
 }

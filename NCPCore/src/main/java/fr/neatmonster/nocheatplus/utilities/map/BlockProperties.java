@@ -1078,7 +1078,7 @@ public class BlockProperties {
     /**
      * Convenience method including null check.
      *
-     * @param type
+     * @param stack
      *            the type
      * @return true, if is Scaffolding
      */
@@ -3135,8 +3135,6 @@ public class BlockProperties {
      *            the y
      * @param z
      *            the z
-     * @param id
-     *            the id
      * @return true, if is passable exact
      */
     public static final boolean isPassableExact(final BlockCache access, final double x, final double y, final double z) {

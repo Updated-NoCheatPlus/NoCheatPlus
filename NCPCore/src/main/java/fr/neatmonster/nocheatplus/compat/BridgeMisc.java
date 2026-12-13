@@ -246,27 +246,7 @@ public class BridgeMisc {
     public static boolean hasIsFrozen() {
         return hasIsFrozen;
     }
-
-    public static float getPercentFrozen(Player player) {
-        if (!hasIsFrozen()) {
-            return 0.0f;
-        }
-        if (!canFreeze(player)) {
-            return 0.0f;
-        }
-        int MAX_TICKS = player.getMaxFreezeTicks();
-
-        return (float) Math.min(player.getFreezeTicks(), MAX_TICKS) / (float) MAX_TICKS;
-    }
-
-    public static float getPowderSnowSlowdown(Player player) {
-        return (-0.05F * getPercentFrozen(player));
-    }
-
-    public static boolean isFullyFrozen(Player player) {
-        return player.getFreezeTicks() >= player.getMaxFreezeTicks();
-    }
-
+    
     /**
      * Test if the player has any piece of leather armor on 
      * which will prevent freezing.

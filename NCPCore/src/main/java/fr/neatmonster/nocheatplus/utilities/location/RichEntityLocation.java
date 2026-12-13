@@ -517,22 +517,6 @@ public class RichEntityLocation extends RichBoundsLocation {
     }
 
     /**
-     * Simple check with custom margins (Boat, Minecart). Does not update the
-     * internally stored standsOnEntity field.
-     *
-     * @param yOnGround
-     *            Margin below the player.
-     * @param xzMargin
-     *            the xz margin
-     * @param yMargin
-     *            Extra margin added below and above.
-     * @return true, if successful
-     */
-    public boolean standsOnEntity(final double yOnGround, final double xzMargin, final double yMargin) {
-        return blockCache.standsOnEntity(entity, minX - xzMargin, minY - yOnGround - yMargin, minZ - xzMargin, maxX + xzMargin, minY + yMargin, maxZ + xzMargin);
-    }
-
-    /**
      * Checks if the player may be on ground due to an entity.
      * 
      * @return true, if the player is on ground
@@ -694,6 +678,22 @@ public class RichEntityLocation extends RichBoundsLocation {
             }
         }
         return allowedMovement;
+    }
+    
+    /**
+     * Collide this entity's bounding box with blocks.
+     * (From {@code Entity.java} -> {@code collide()}).
+     *
+     * @param wantedInput Meant to represent the speed at which the entity <i>wants</i> to move. <br>
+     *                 If a collision is found within the intended input, the method will return a new {@link Vector} that reflects the actually allowed movement.
+     *                 Otherwise, the unmodified {@code wantedInput} Vector is returned, meaning no collision that could obstruct the intended movement was found.<br>
+     *                 (Thus, if you wish to know if the player collided with something: inputXYZ != allowedXYZ)
+     * @param onGround The "on ground" status of the entity. <br> Can be NCP's or Minecraft's. <br> Do mind that if using NCP's, {@link LostGround} cases and mismatches must be taken into account.
+     *                 Used to determine whether the entity will be able to step up with the given input.
+     * @return A {@link Vector} containing the collision components on the respective axis. If no collision is detected, the {@code wantedInput} is returned. Otherwise, the input allowed by collisions.
+     */
+    public Vector collide(Vector wantedInput, boolean onGround) {
+        return collide(wantedInput, onGround, getBoundingBox());
     }
     
     /**

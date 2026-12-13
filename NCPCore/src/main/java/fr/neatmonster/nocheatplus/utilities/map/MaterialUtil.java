@@ -110,6 +110,16 @@ public class MaterialUtil {
         return res;
     }
 
+    private static Set<Material> removeBlocks(final Set<Material> set, final Material... materials) {
+        final LinkedHashSet<Material> res = new LinkedHashSet<Material>(set);
+        for (final Material mat : materials) {
+            if (mat != null) {
+                res.remove(mat);
+            }
+        }
+        return res;
+    }
+
 
     /**
      * Get a new set containing all elements of the given sets.
@@ -163,11 +173,24 @@ public class MaterialUtil {
 
     public static final Set<Material> COPPER_BLOCKS = Collections.unmodifiableSet(addBlocks(BridgeMaterial.getBySuffix("_copper", AlmostBoolean.YES), "copper_block", "waxed_copper_block"));
     
-    /** Includes everything: walls, stairs, slabs, brick variants etc... Used for setting block proprierties, which are all the same */
-    public static final Set<Material> CINNABAR_BLOCKS = Collections.unmodifiableSet(BridgeMaterial.getByContains(AlmostBoolean.YES, Arrays.asList("cinnabar"), "legacy"));
+    /** Includes everything: walls, stairs, slabs, brick variants etc... Used for setting block properties, which are all the same */
+    public static final Set<Material> CINNABAR_BLOCK_SET = Collections.unmodifiableSet(BridgeMaterial.getByContains(AlmostBoolean.YES, Arrays.asList("cinnabar"), "legacy"));
     
-    /** Includes everything: walls, stairs, slabs, brick variants etc... Used for setting block proprierties, which are all the same. Sulfur spikes are excluded */
-    public static final Set<Material> SULFUR_BLOCKS = Collections.unmodifiableSet(BridgeMaterial.getByContains(AlmostBoolean.YES, Arrays.asList("sulfur"), "legacy", "sulfur_spike"));
+    /** Includes everything: walls, stairs, slabs, brick variants etc... Used for setting block properties, which are all the same. Sulfur spikes are excluded */
+    public static final Set<Material> SULFUR_BLOCK_SET = Collections.unmodifiableSet(BridgeMaterial.getByContains(AlmostBoolean.YES, Arrays.asList("sulfur"), "legacy", "sulfur_spike"));
+    
+    /** Includes everything except calcite itself which actually has the same breaking profile but is already added in blocksmc1_17, so to avoid adding it twice it's removed from this list: walls, stairs, slabs, brick variants etc... Used for setting block properties, which are all the same. Inlcuding polished variants. */
+    public static final Set<Material> CALCITE_BLOCK_SET = Collections.unmodifiableSet(removeBlocks(
+            BridgeMaterial.getByContains(AlmostBoolean.YES, Arrays.asList("calcite"), "legacy"), Material.CALCITE));
+
+    /** Includes all packed ice variants except packed ice itself which has its own breaking profile. Legacy servers expose only PACKED_ICE, while modern servers can expose more variants. */
+    public static final Set<Material> PACKED_ICE_BLOCK_SET = Collections.unmodifiableSet(removeBlocks(
+            BridgeMaterial.getByContains(AlmostBoolean.YES, Arrays.asList("packed_ice"), "legacy"), Material.PACKED_ICE));
+
+    /** Includes snow variants, excluding snow layers, the original snow block, and powder snow. */
+    public static final Set<Material> SNOW_BLOCK_SET = Collections.unmodifiableSet(removeBlocks(
+            BridgeMaterial.getByContains( AlmostBoolean.YES, Arrays.asList("snow"), "legacy", "powder_snow"),
+            Material.SNOW, Material.SNOW_BLOCK));
     
     public static final Set<Material> ALL_REFINED_COPPER_BLOCKS = Collections.unmodifiableSet(BridgeMaterial.getByContains(AlmostBoolean.YES, Arrays.asList("copper"), "ore", "raw"));
 
@@ -415,7 +438,7 @@ public class MaterialUtil {
             "cobblestone", "mossy_cobblestone",
             "sea_lantern", "redstone_lamp", "glowstone", "sponge", "wet_sponge",
             "budding_amethyst", "amethyst_block",
-            "calcite", "tuff", "moss_block", "rooted_dirt", "dripstone_block", "pale_moss_block"
+            "tuff", "moss_block", "rooted_dirt", "dripstone_block", "pale_moss_block"
             ));
 
     public static final Set<Material> WALL_BANNERS = Collections.unmodifiableSet(addBlocks(

@@ -39,11 +39,11 @@ public class BlocksMC26 implements BlockPropertiesSetup {
         ConfigFile config = ConfigManager.getConfigFile();
         // GOLDEN_DANDELION is set already set within MaterialUtil#Instant_Plants.
         if (ServerVersion.isAtLeast("26.2")) {
-            for (Material mat : MaterialUtil.CINNABAR_BLOCKS) {
+            for (Material mat : MaterialUtil.CINNABAR_BLOCK_SET) {
                 BlockProperties.setBlockProps(mat, new BlockProperties.BlockProps(BlockProperties.woodPickaxe, 1.5f, true));
                 BlockFlags.addFlags(mat, BlockFlags.SOLID_GROUND);
             }
-            for (Material mat : MaterialUtil.SULFUR_BLOCKS) {
+            for (Material mat : MaterialUtil.SULFUR_BLOCK_SET) {
                 BlockProperties.setBlockProps(mat, new BlockProperties.BlockProps(BlockProperties.woodPickaxe, 1.5f, true));
                 BlockFlags.addFlags(mat, BlockFlags.SOLID_GROUND);
             }
@@ -69,9 +69,25 @@ public class BlocksMC26 implements BlockPropertiesSetup {
             
             BlockProperties.setBlockProps("SHELF_MUSHROOM", BlockProperties.instantType);
             BlockFlags.addFlags("SHELF_MUSHROOM",  BlockFlags.F_BOUNCE25);
-            
             // red shrub added in Instant_plants
-            
+        }
+        if (ServerVersion.isAtLeast("26.4")) {
+            BlockInit.setAs("BRITTLE_ICE", Material.ICE);
+            for (final Material material : MaterialUtil.CALCITE_BLOCK_SET) {
+                BlockProperties.setBlockProps(material, new BlockProperties.BlockProps(BlockProperties.woodPickaxe, 0.75f, true));
+            }
+            for (final Material material : MaterialUtil.PACKED_ICE_BLOCK_SET) {
+                BlockProperties.setBlockProps(material, new BlockProperties.BlockProps(BlockProperties.woodPickaxe, 0.5f, true));
+            }
+            for (final Material material : MaterialUtil.SNOW_BLOCK_SET) {
+                BlockProperties.setBlockProps(material, new BlockProperties.BlockProps(BlockProperties.woodSpade, 0.6f, true));
+            }
+            BlockProperties.setBlockProps("CHISELED_SOULSHALE", new BlockProperties.BlockProps(BlockProperties.woodPickaxe, 2f, true));
+            BlockFlags.setFlagsAs("CHISELED_SOULSHALE", Material.STONE);
+            BlockProperties.setBlockProps("ICE_CRYSTAL", new BlockProperties.BlockProps(BlockProperties.woodPickaxe, 1.5f, true));
+            // (Flags aren't needed for crystals)
+            BlockProperties.setBlockProps("ICICLE", new BlockProperties.BlockProps(BlockProperties.woodPickaxe, 0.5f, true));
+                
         }
         if (config.getBoolean(ConfPaths.BLOCKBREAK_DEBUG, config.getBoolean(ConfPaths.CHECKS_DEBUG, false)))
             StaticLog.logInfo("Added block-info for Minecraft 26 blocks.");

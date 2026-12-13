@@ -64,6 +64,27 @@ public class PlayerLocation extends RichEntityLocation {
     public Player getPlayer() {
         return player;
     }
+    
+    /**
+     * Returns false if the player is flying.
+     * 
+     * @return onclimbable.
+     */
+    public boolean isOnClimbable() {
+        if (onClimbable != null) {
+            return onClimbable;
+        }
+        // public boolean onClimbable() {
+        //return this.abilities.flying ? false : super.onClimbable();
+        if (getPlayer().isFlying()) {
+            // TODO: Has this always been the case? When was this condition introduced? 
+            // MCP reborn 26.3, Player.java
+            // Flying players are specifically set to always be not on climbable blocks, even if they are in a ladder or vine block. This is a vanilla behavior.
+            onClimbable = false;
+            return onClimbable;
+        }
+        return super.isOnClimbable();
+    }
 
     /**
      * Straw-man method to account for this specific bug: <a href="https://bugs.mojang.com/browse/MC-2404">...</a>

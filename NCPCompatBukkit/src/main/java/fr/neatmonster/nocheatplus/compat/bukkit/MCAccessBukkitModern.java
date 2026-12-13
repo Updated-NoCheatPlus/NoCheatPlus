@@ -272,15 +272,11 @@ public class MCAccessBukkitModern extends MCAccessBukkit {
 
         // new flower, and others
         for (Material mat : BridgeMaterial.getAllBlocks(
-            "azalea", "flowering_azalea",
-            "sculk_sensor", "frogspawn",
+            "azalea", "flowering_azalea", "ice_crystal",
+            "sculk_sensor", "frogspawn", "icicle", "pale_moss_carpet",
             "sniffer_egg", "decorated_pot", "pitcher_crop", "calibrated_sculk_sensor",
             "closed_eyeblossom", "open_eyeblossom", "pale_hanging_moss", "resin_clump","cactus_flower", 
-            "short_dry_grass", "tall_dry_grass", "golden_dandelion")) {
-            addModel(mat, MODEL_AUTO_FETCH);
-        }
-        
-        for (final Material mat : BridgeMaterial.getAllBlocks("pale_moss_carpet")) {
+            "short_dry_grass", "tall_dry_grass", "golden_dandelion", "red_shrub")) {
             addModel(mat, MODEL_AUTO_FETCH);
         }
         

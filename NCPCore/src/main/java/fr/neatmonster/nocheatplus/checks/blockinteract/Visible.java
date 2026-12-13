@@ -30,7 +30,6 @@ import fr.neatmonster.nocheatplus.checks.Check;
 import fr.neatmonster.nocheatplus.checks.CheckType;
 import fr.neatmonster.nocheatplus.checks.ViolationData;
 import fr.neatmonster.nocheatplus.checks.net.FlyingQueueHandle;
-import fr.neatmonster.nocheatplus.checks.net.FlyingQueueLookBlockChecker;
 import fr.neatmonster.nocheatplus.compat.blocks.changetracker.BlockChangeTracker.Direction;
 import fr.neatmonster.nocheatplus.players.IPlayerData;
 import fr.neatmonster.nocheatplus.utilities.StringUtil;
@@ -45,74 +44,40 @@ import fr.neatmonster.nocheatplus.utilities.map.WrapBlockCache;
 import fr.neatmonster.nocheatplus.utilities.math.TrigUtil;
 
 public class Visible extends Check {
-
-    private final class RayChecker extends FlyingQueueLookBlockChecker {
-
-        private BlockFace face;
-        private List<String> tags;
-        private boolean debug;
-        private Player player;
-
-        @Override
-        protected boolean check(final double x, final double y, final double z,
-                                final float yaw, final float pitch,
-                                final int blockX, final int blockY, final int blockZ) {
-            // Run ray-tracing again with updated pitch and yaw.
-            useLoc.setPitch(pitch);
-            useLoc.setYaw(yaw);
-            final Vector direction = useLoc.getDirection(); // TODO: Better.
-            tags.clear();
-            if (checkRayTracing(x, y, z, direction.getX(), direction.getY(), direction.getZ(), blockX, blockY, blockZ, face, tags, debug)) {
-                // Collision still.
-                if (debug) {
-                    debug(player, "pitch=" + pitch + ",yaw=" + yaw + " tags=" + StringUtil.join(tags, "+"));
-                }
-                return false;
-            }
-            return true;
-        }
-
-        public boolean checkFlyingQueue(double x, double y, double z, float oldYaw, float oldPitch, int blockX,
-                                        int blockY, int blockZ, FlyingQueueHandle flyingHandle,
-                                        BlockFace face, List<String> tags, boolean debug, Player player) {
-            this.face = face;
-            this.tags = tags;
-            this.debug = debug;
-            this.player = player;
-            return super.checkFlyingQueue(x, y, z, oldYaw, oldPitch, blockX, blockY, blockZ, flyingHandle);
-        }
-
-        @Override
-        public boolean checkFlyingQueue(double x, double y, double z, float oldYaw, float oldPitch, int blockX,
-                                        int blockY, int blockZ, FlyingQueueHandle flyingHandle) {
-            throw new UnsupportedOperationException("Use the other method.");
-        }
-
-        public void cleanup () {
-            this.player = null;
-            this.face = null;
-            this.debug = false;
-            this.tags = null;
-        }
-    }
-
+    
     private final WrapBlockCache wrapBlockCache;
 
     private final InteractAxisTracing rayTracing = new InteractAxisTracing();
-
-    private final RayChecker checker = new RayChecker();
-
+    
     private final List<String> tags = new ArrayList<String>();
 
     /** For temporary use, no nested use, setWorld(null) after use, etc. */
     private final Location useLoc = new Location(null, 0, 0, 0);
-
+    
+    /**
+     * Instantiates a new Visible check.
+     */
     public Visible() {
         super(CheckType.BLOCKINTERACT_VISIBLE);
         wrapBlockCache = new WrapBlockCache();
-        rayTracing.setMaxSteps(30); // TODO: Configurable ?
+        rayTracing.setMaxSteps(30);
     }
-
+    
+    /**
+     * Checks a player.
+     *
+     * @param player
+     * @param loc
+     * @param eyeHeight
+     * @param block
+     * @param face
+     * @param action
+     * @param flyingHandle
+     * @param data
+     * @param cc
+     * @param pData
+     * @return
+     */
     public boolean check(final Player player, final Location loc, final double eyeHeight, final Block block, 
                          final BlockFace face, final Action action, final FlyingQueueHandle flyingHandle,
                          final BlockInteractData data, final BlockInteractConfig cc, final IPlayerData pData) {
@@ -140,8 +105,6 @@ public class Visible extends Check {
             blockCache.setAccess(loc.getWorld());
             blockCache.setPlayerData(pData);
             rayTracing.setBlockCache(blockCache);
-            //collides = !checker.checkFlyingQueue(eyeX, eyeY, eyeZ, loc.getYaw(), loc.getPitch(), 
-            //        blockX, blockY, blockZ, flyingHandle, face, tags, debug, player);
             rayTracing.set(blockX, blockY, blockZ, eyeX, eyeY, eyeZ);
             rayTracing.loop();
             if (rayTracing.collides()) {
@@ -214,9 +177,8 @@ public class Visible extends Check {
             else {
                 collides = false;
             }
-            checker.cleanup();
-            useLoc.setWorld(null);
             //Cleanup.
+            useLoc.setWorld(null);
             rayTracing.cleanup();
             blockCache.cleanup();
         }
@@ -242,107 +204,5 @@ public class Visible extends Check {
             }
         }
         return cancel;
-    }
-
-    private boolean checkRayTracing(final double eyeX, final double eyeY, final double eyeZ, final double dirX, final double dirY, final double dirZ, final int blockX, final int blockY, 
-                                    final int blockZ, final BlockFace face, final List<String> tags, final boolean debug) {
-        // Block of eyes.
-        final int eyeBlockX = Location.locToBlock(eyeX);
-        final int eyeBlockY = Location.locToBlock(eyeY);
-        final int eyeBlockZ = Location.locToBlock(eyeZ);
-        // Distance in blocks from eyes to clicked block.
-        final int bdX = blockX - eyeBlockX;
-        final int bdY = blockY - eyeBlockY;
-        final int bdZ = blockZ - eyeBlockZ;
-
-        // Coarse orientation check.
-        // TODO: Might skip (axis transitions...)?
-        //        if (bdX != 0 && dirX * bdX <= 0.0 || bdY != 0 && dirY * bdY <= 0.0 || bdZ != 0 && dirZ * bdZ <= 0.0) {
-        //            // TODO: There seem to be false positives, do add debug logging with/before violation handling.
-        //            tags.add("coarse_orient");
-        //            return true;
-        //        }
-
-        // TODO: If medium strict, check if the given BlockFace seems acceptable.
-
-        // Time windows for coordinates passing through the target block.
-        final double tMinX = CollisionUtil.getMinTime(eyeX, eyeBlockX, dirX, bdX);
-        final double tMinY = CollisionUtil.getMinTime(eyeY, eyeBlockY, dirY, bdY);
-        final double tMinZ = CollisionUtil.getMinTime(eyeZ, eyeBlockZ, dirZ, bdZ);
-        final double tMaxX = CollisionUtil.getMaxTime(eyeX, eyeBlockX, dirX, tMinX);
-        final double tMaxY = CollisionUtil.getMaxTime(eyeY, eyeBlockY, dirY, tMinY);
-        final double tMaxZ = CollisionUtil.getMaxTime(eyeZ, eyeBlockZ, dirZ, tMinZ);
-
-        // Point of time of collision.
-        final double tCollide = Math.max(0.0, Math.max(tMinX, Math.max(tMinY, tMinZ)));
-        // Collision location (corrected to be on the clicked block).
-        double collideX = CollisionUtil.toBlock(eyeX + dirX * tCollide, blockX);
-        double collideY = CollisionUtil.toBlock(eyeY + dirY * tCollide, blockY);
-        double collideZ = CollisionUtil.toBlock(eyeZ + dirZ * tCollide, blockZ);
-
-        if (TrigUtil.distanceSquared(0.5 + blockX, 0.5 + blockY, 0.5 + blockZ, collideX, collideY, collideZ) > 0.75) {
-            tags.add("early_block_miss");
-        }
-
-        // Check if the the block is hit by the direction at all (timing interval).
-        if (tMinX > tMaxY && tMinX > tMaxZ || 
-            tMinY > tMaxX && tMinY > tMaxZ || 
-            tMinZ > tMaxX && tMaxZ > tMaxY) {
-            // TODO: Option to tolerate a minimal difference in t and use a corrected position then.
-            tags.add("time_miss");
-            //            Bukkit.getServer().broadcastMessage("visible: " + tMinX + "," + tMaxX + " | " + tMinY + "," + tMaxY + " | " + tMinZ + "," + tMaxZ);
-            // return true; // TODO: Strict or not (direction check ...).
-            // Attempt to correct somehow.
-            collideX = CollisionUtil.postCorrect(blockX, bdX, collideX);
-            collideY = CollisionUtil.postCorrect(blockY, bdY, collideY);
-            collideZ = CollisionUtil.postCorrect(blockZ, bdZ, collideZ);
-        }
-
-        // Correct the last-on-block to be on the edge (could be two).
-        // TODO: Correct towards minimum of all time values, then towards block, rather.
-        if (tMinX == tCollide) {
-            collideX = Math.round(collideX);
-        }
-        if (tMinY == tCollide) {
-            collideY = Math.round(collideY);
-        }
-        if (tMinZ == tCollide) {
-            collideZ = Math.round(collideZ);
-        }
-
-        if (TrigUtil.distanceSquared(0.5 + blockX, 0.5 + blockY, 0.5 + blockZ, collideX, collideY, collideZ) > 0.75) {
-            tags.add("late_block_miss");
-        }
-
-        /*
-         * TODO: Still false positives on transitions between blocks. The
-         * location does not reflect the latest flying packet(s).
-         */
-
-        // Perform ray-tracing.
-        //rayTracing.set(eyeX, eyeY, eyeZ, collideX, collideY, collideZ, blockX, blockY, blockZ);
-        rayTracing.loop();
-
-        final boolean collides;
-        if (rayTracing.collides()) {
-            tags.add("raytracing");
-            collides = true;
-        }
-        else if (rayTracing.getStepsDone() > rayTracing.getMaxSteps()) {
-            tags.add("raytracing_maxsteps");
-            collides = true;
-        }
-        else {
-            collides = false;
-        }
-        if (collides && debug) {
-            /*
-             * Consider using a configuration setting for extended debugging
-             * (e.g. make DEBUG_LEVEL accessible by API and config).
-             */
-            // TEST: Log as a false positive (!).
-            // debug(player, "test case:\n" + rayTracing.getTestCase(1.05, false));
-        }
-        return collides;
     }
 }
