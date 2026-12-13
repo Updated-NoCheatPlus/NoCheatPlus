@@ -28,7 +28,6 @@ import fr.neatmonster.nocheatplus.checks.moving.player.order.MotionPhaseId;
 import fr.neatmonster.nocheatplus.checks.moving.player.order.MotionSchedule;
 import fr.neatmonster.nocheatplus.checks.moving.player.order.MotionSchedule.JumpVertical;
 import fr.neatmonster.nocheatplus.checks.moving.player.order.MotionSchedule.LiquidModel;
-import fr.neatmonster.nocheatplus.compat.Bridge1_13;
 import fr.neatmonster.nocheatplus.compat.BridgeMisc;
 import fr.neatmonster.nocheatplus.compat.versions.ClientVersion;
 import fr.neatmonster.nocheatplus.players.IPlayerData;
@@ -351,7 +350,7 @@ public class HiddenMotionReconstructor {
             }
             break;
         case SWIM_PITCH:
-            if (schedule.hasSwimming() && candidatesOut[0] != null && Bridge1_13.isSwimming(player) && !player.isInsideVehicle()) {
+            if (schedule.hasSwimming() && candidatesOut[0] != null && data.playerMoves.getCurrentMove().swimming && !player.isInsideVehicle()) {
                 final Vector lookVector = TrigUtil.getLookingDirection(to, player);
                 final double swimmingScalar = lookVector.getY() < -0.2 ? 0.085 : 0.06;
                 candidatesOut[0][0] += (lookVector.getY() - candidatesOut[0][0]) * swimmingScalar;

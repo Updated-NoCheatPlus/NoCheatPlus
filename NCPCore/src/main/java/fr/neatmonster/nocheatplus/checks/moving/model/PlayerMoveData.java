@@ -23,6 +23,7 @@ import org.bukkit.util.Vector;
 
 import fr.neatmonster.nocheatplus.checks.moving.velocity.SimpleEntry;
 import fr.neatmonster.nocheatplus.compat.AlmostBoolean;
+import fr.neatmonster.nocheatplus.components.location.IGetLocationWithLook;
 
 /**
  * Include player-specific data for a move.
@@ -39,6 +40,9 @@ public class PlayerMoveData extends MoveData {
     
     /** Represents how far the player is submerged in lava. Set with {@link fr.neatmonster.nocheatplus.utilities.map.BlockProperties#getVerticalFrictionFactor(LivingEntity, fr.neatmonster.nocheatplus.utilities.location.PlayerLocation)} */
     public double submergedLavaHeight;
+
+    /** Server swimming state sampled when this move was initialized. */
+    public boolean swimming;
     
     /** Represents how far the player is submerged in water. Set with {@link fr.neatmonster.nocheatplus.utilities.map.BlockProperties#getVerticalFrictionFactor(LivingEntity, fr.neatmonster.nocheatplus.utilities.location.PlayerLocation)} */
     public double submergedWaterHeight;
@@ -349,9 +353,15 @@ public class PlayerMoveData extends MoveData {
     public double yDistanceBeforeCollide;
     
     
+    public void set(final IGetLocationWithLook from, final IGetLocationWithLook to, final boolean swimming) {
+        super.set(from, to);
+        this.swimming = swimming;
+    }
+
     @Override
     protected void resetBase() {
         // Properties of the player.
+        swimming = false;
         hasAttackSlowDown = false;
         isSneakingOnEdge = false;
         edgeAxisClamped = false;

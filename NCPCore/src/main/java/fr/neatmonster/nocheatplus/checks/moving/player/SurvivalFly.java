@@ -749,30 +749,18 @@ public class SurvivalFly extends Check {
                                             final boolean fromOnGround, final boolean toOnGround, final boolean debug,
                                             final boolean isNormalOrPacketSplitMove, boolean forceSetOnGround, boolean forceSetOffGround) {
         double hDistanceAboveLimit;
-        //////////////////////////
-        // Early return(s)      //
-        //////////////////////////
-        if (!isNormalOrPacketSplitMove) {
-            // Bukkit-based split move: predicting the next speed is not possible due to coordinates not being reported correctly by Bukkit (and without ProtocolLib, it's nearly impossible to achieve precision here)
-            thisMove.xAllowedDistance = thisMove.xDistance;
-            thisMove.zAllowedDistance = thisMove.zDistance;
-            thisMove.hAllowedDistance = thisMove.hDistance;
-            hDistanceAboveLimit = 0.0;
-            return new double[]{thisMove.hAllowedDistance, hDistanceAboveLimit};
-        }
-        
         boolean onGround = PhysicsGroundResolver.resolvePhysicsOnGround(from, thisMove, lastMove, forceSetOnGround, forceSetOffGround);
-        /* All moves are assumed to be predictable, unless there are technical limitations / bugs / glitches that we cannot solve */
-        boolean isPredictable;
+        float acceleration;
         //////////////////////////////////////////////////////////////
         // Estimate the horizontal speed (per-move distance check)  //                      
         //////////////////////////////////////////////////////////////
         // Determine inertia and acceleration to calculate speed with.
         // Only check using the 'from' position because it is the current location of the player (NMS-wise)
         if (from.isInWater()) {
-            data.nextInertia = Bridge1_13.isSwimming(player) ? Magic.HORIZONTAL_SWIMMING_INERTIA : Magic.WATER_HORIZONTAL_INERTIA;
+            // Vanilla selects water drag using sprinting, which can change before the swimming pose.
+            data.nextInertia = pData.isSprinting() ? Magic.HORIZONTAL_SWIMMING_INERTIA : Magic.WATER_HORIZONTAL_INERTIA;
             /* Per-tick speed gain. */
-            float acceleration = Magic.LIQUID_ACCELERATION;
+            acceleration = Magic.LIQUID_ACCELERATION;
             float StriderLevel = attributeAccess.getHandle().getWaterMovementEfficiency(player);
             if (!onGround) {
                 StriderLevel *= Magic.STRIDER_OFF_GROUND_MULTIPLIER;
@@ -788,24 +776,31 @@ public class SurvivalFly extends Check {
                 // (Overrides swimming AND depth strider friction)
                 data.nextInertia = Magic.DOLPHIN_GRACE_INERTIA;
             }
-            // Run through all operations
-            isPredictable = estimateNextSpeed(player, acceleration, pData, tags, to, from, debug, fromOnGround, toOnGround, onGround, forceSetOffGround);
         }
         else if (from.isInLava()) {
             data.nextInertia = Magic.LAVA_HORIZONTAL_INERTIA;
-            isPredictable = estimateNextSpeed(player, Magic.LIQUID_ACCELERATION, pData, tags, to, from, debug, fromOnGround, toOnGround, onGround, forceSetOffGround);
+            acceleration = Magic.LIQUID_ACCELERATION;
         }
         else {
             data.nextInertia = onGround ? data.nextFrictionHorizontal * Magic.AIR_HORIZONTAL_INERTIA : Magic.AIR_HORIZONTAL_INERTIA;
             // 1.12 (and below) clients will use cubed inertia, not cubed friction here. The difference isn't significant except for blocking speed and bunnyhopping on soul sand, which are both slower on 1.8
             float frictionMediumFactor = pData.getClientVersion().isAtLeast(ClientVersion.V_1_13) ? data.nextFrictionHorizontal : data.nextFrictionHorizontal * Magic.AIR_HORIZONTAL_INERTIA;
-            float acceleration = onGround ? data.walkSpeed * ((pData.getClientVersion().isAtLeast(ClientVersion.V_1_13) ? Magic.DEFAULT_FRICTION_CUBED : Magic.DEFAULT_FRICTION_MULTIPLIED_BY_091_CUBED) / (frictionMediumFactor * frictionMediumFactor * frictionMediumFactor)) : Magic.AIR_ACCELERATION;
+            acceleration = onGround ? data.walkSpeed * ((pData.getClientVersion().isAtLeast(ClientVersion.V_1_13) ? Magic.DEFAULT_FRICTION_CUBED : Magic.DEFAULT_FRICTION_MULTIPLIED_BY_091_CUBED) / (frictionMediumFactor * frictionMediumFactor * frictionMediumFactor)) : Magic.AIR_ACCELERATION;
             if (pData.isSprinting()) {
                 // (We don't use the attribute here due to desync issues, just detect when the player is sprinting and apply the multiplier manually)
                 acceleration += acceleration * 0.3f; // 0.3 is the effective sprinting speed (EntityLiving).
             }
-            isPredictable = estimateNextSpeed(player, acceleration, pData, tags, to, from, debug, fromOnGround, toOnGround, onGround, forceSetOffGround);
         }
+
+        if (!isNormalOrPacketSplitMove) {
+            // Carry the current inertia to the next move even if this displacement spans multiple ticks.
+            thisMove.xAllowedDistance = thisMove.xDistance;
+            thisMove.zAllowedDistance = thisMove.zDistance;
+            thisMove.hAllowedDistance = thisMove.hDistance;
+            hDistanceAboveLimit = 0.0;
+            return new double[]{thisMove.hAllowedDistance, hDistanceAboveLimit};
+        }
+        final boolean isPredictable = estimateNextSpeed(player, acceleration, pData, tags, to, from, debug, fromOnGround, toOnGround, onGround, forceSetOffGround);
         
         /////////////////////////////////////////////////
         // Set the combined allowed horizontal speed   //
@@ -2087,7 +2082,7 @@ public class SurvivalFly extends Check {
             }
             break;
         case SWIM_PITCH:
-            if (schedule.hasSwimming() && from.isInLiquid() && Bridge1_13.isSwimming(player)) {
+            if (schedule.hasSwimming() && from.isInLiquid() && thisMove.swimming) {
                 Vector lookVector = TrigUtil.getLookingDirection(to, player);
                 double swimmingScalar = lookVector.getY() < -0.2 ? 0.085 : 0.06;
                 if (yTheoreticalDistance == null) {
@@ -2450,6 +2445,14 @@ public class SurvivalFly extends Check {
         }
         /* Expected difference from current to allowed */
         final double offset = thisMove.yDistance - thisMove.yAllowedDistance;
+        if (!isNormalOrPacketSplitMove && from.isInWater() && to.isInWater()
+                && thisMove.yDistance < 0.0 && thisMove.yAllowedDistance <= 0.0
+                && Math.abs(offset) >= Magic.PREDICTION_EPSILON
+                && isBukkitSplitWaterDescent(thisMove, lastMove, data.lastFrictionVertical, offset)) {
+            thisMove.yAllowedDistance = thisMove.yDistance;
+            tags.add("v_water_bukkit_split");
+            return new double[]{thisMove.yAllowedDistance, yDistanceAboveLimit};
+        }
         if (Math.abs(offset) < Magic.PREDICTION_EPSILON) {
             // Accuracy margin.
         }
@@ -2559,6 +2562,20 @@ public class SurvivalFly extends Check {
         return new double[]{hAllowedDistance, hDistanceAboveLimit, 0.0};
     }
     
+    private static boolean isBukkitSplitWaterDescent(final PlayerMoveData move, final PlayerMoveData lastMove,
+                                                    final double friction, final double offset) {
+        // Bukkit batches displacements below 1/16 block. The first segment can contain
+        // several descending ticks, but the second segment ends at the incoming packet.
+        if (move.multiMoveCount == 1) {
+            return offset < 0.0 && move.distanceSquared <= 1.0 / 256.0;
+        }
+        // The carried velocity for the second segment used the whole first displacement.
+        // For a descent this can only make the predicted fall too fast.
+        return move.multiMoveCount == 2 && lastMove.toIsValid && lastMove.multiMoveCount == 1
+                && lastMove.from.inWater && lastMove.yDistance < 0.0 && offset > 0.0
+                && offset <= -lastMove.yDistance * friction;
+    }
+
     /**
      * Handles a violation for Survivalfly.
      * 

@@ -1280,7 +1280,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         ////////////////////////////////////
         // Set some data for this move.   //
         ////////////////////////////////////
-        thisMove.set(pFrom, pTo);
+        thisMove.set(pFrom, pTo, Bridge1_13.isSwimming(player));
         thisMove.multiMoveCount = multiMoveCount;
         thisMove.setBackYDistance = pTo.getY() - data.getSetBackY();
         thisMove.tridentRelease = data.consumeTridentReleaseEvent();
