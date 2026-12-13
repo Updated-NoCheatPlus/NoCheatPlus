@@ -17,7 +17,6 @@ package fr.neatmonster.nocheatplus.checks.net.transaction;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 
@@ -303,25 +302,33 @@ public final class TransactionChannel implements IData, IDataOnJoin, IDataOnLeav
     }
 
     /**
-     * Tasks are ordered by sequence. Skip the one id past the latest reply and
-     * stop once the rest are further ahead than that.
+     * Tasks are ordered by sequence. Everything up to the latest reply is due;
+     * the one id past it (and anything further ahead) stays queued.
+     * <p>
+     * Because the list is sorted, the due tasks always form a prefix. They are
+     * removed with a single {@code subList(0, n).clear()}: removing them one by
+     * one from the front of the ArrayList shifted the whole array each time,
+     * which is quadratic and stalled the server thread for seconds under the
+     * lock once a non-answering client had piled up a large list.
      */
     private List<Runnable> drain(int sequence) {
-        List<Runnable> ready = null;
-        Iterator<Task> iterator = tasks.iterator();
-        while (iterator.hasNext()) {
-            Task task = iterator.next();
-            if (sequence + 1 < task.sequence) {
-                break;
-            }
-            if (sequence == task.sequence - 1) {
-                continue;
-            }
-            if (ready == null) {
-                ready = new ArrayList<Runnable>();
-            }
-            ready.add(task.runnable);
-            iterator.remove();
+        int size = tasks.size();
+        int count = 0;
+        while (count < size && tasks.get(count).sequence <= sequence) {
+            count++;
+        }
+        if (count == 0) {
+            return null;
+        }
+        List<Runnable> ready = new ArrayList<Runnable>(count);
+        for (int index = 0; index < count; index++) {
+            ready.add(tasks.get(index).runnable);
+        }
+        if (count == size) {
+            tasks.clear();
+        }
+        else {
+            tasks.subList(0, count).clear();
         }
         return ready;
     }
