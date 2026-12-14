@@ -52,7 +52,9 @@ public class InputsAdapter extends BaseAdapter {
     
     @Override
     public void onPacketReceiving(final PacketEvent event) {
-        handleInputPacket(event);
+        if (!event.isCancelled()) {
+            handleInputPacket(event);
+        }
     }
     
     private void handleInputPacket(PacketEvent event) {
@@ -79,6 +81,6 @@ public class InputsAdapter extends BaseAdapter {
             INPUT_WRAPPER = AutoWrapper.wrap(DataPacketInput.class, raw.getClass());
         }
         final DataPacketInput in = INPUT_WRAPPER.wrap(raw);
-        data.addInputQueue(in);
+        data.recordInput(in);
     }
 }

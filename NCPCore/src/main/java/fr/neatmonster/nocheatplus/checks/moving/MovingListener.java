@@ -924,7 +924,6 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
 //            }
             
             // Normal move: fire from -> to (client onGround from Player#isOnGround at to)
-            if (BridgeMisc.isWASDImpulseKnown(player)) data.input.set(player.getCurrentInput());
             DataPacketFlying toPacket = null;
             {
                 final NetData netData = pData.getGenericInstance(NetData.class);
@@ -1080,8 +1079,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
                     }
                     return;
                 }
-                // 2: Filter out null and ground only packets; synchronize the input change with the correct flying packet on when it happened
-                final DataPacketInput[] inputQueue = netData.copyInputQueue();
+                // 2: Collect the packets between the matched endpoints.
                 // Prepare array to hold the filtered packets between fromIndex and toIndex (inclusive). 
                 final DataPacketFlying[] filteredFlyingQueue = new DataPacketFlying[fromIndex - toIndex + 1];
                 int j = 0;
@@ -1125,11 +1123,6 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
                             data.setPendingClientPacketGround(segmentFromPacket, segmentToPacket, trustPacketHorizontalCollision);
                             // Finally, set the moving data to be used by checks.
                             moveInfo.set(player, packet, packetTo, cc.yOnGround);
-                            // Finally, remap the input for this move.
-                            final int inputIdx = i + 1;
-                            if (inputQueue[inputIdx] != null) {
-                                data.input.set(Boolean.compare(inputQueue[inputIdx].left, inputQueue[inputIdx].right), Boolean.compare(inputQueue[inputIdx].forward, inputQueue[inputIdx].backward), inputQueue[inputIdx].jump, inputQueue[inputIdx].shift, inputQueue[inputIdx].sprint);
-                            }
                             if (debug) {
                                 final String s1 = count == 1 ? "from" : "loc";
                                 final String s2 = i == j - 1 || count >= maxSplit ? "to" : "loc";
@@ -1306,6 +1299,15 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         // Set some data for this move.   //
         ////////////////////////////////////
         thisMove.set(pFrom, pTo);
+        final DataPacketInput packetInput = toPacket == null ? null : toPacket.getInput();
+        if (packetInput != null) {
+            data.input.set(Boolean.compare(packetInput.left, packetInput.right),
+                Boolean.compare(packetInput.forward, packetInput.backward),
+                packetInput.jump, packetInput.shift, packetInput.sprint);
+        }
+        else if (BridgeMisc.isWASDImpulseKnown(player)) {
+            data.input.set(player.getCurrentInput());
+        }
         thisMove.sprinting = toPacket == null ? pData.isSprinting() : toPacket.isSprinting();
         thisMove.multiMoveCount = multiMoveCount;
         thisMove.setBackYDistance = pTo.getY() - data.getSetBackY();
@@ -1315,9 +1317,11 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         ////////////////////////////
         // Potion effect "Jump".  //
         ////////////////////////////
-        // TODO: Jump amplifier should be set in PlayerMoveData, and/or only get updated for lift off (?).
-        final double jumpAmplifier = aux.getJumpAmplifier(player);
-        if (jumpAmplifier > data.jumpAmplifier) {
+        final double packetJumpAmplifier = toPacket == null ? Double.NaN : toPacket.getJumpAmplifier();
+        final boolean hasPacketJumpAmplifier = !Double.isNaN(packetJumpAmplifier);
+        final double jumpAmplifier = hasPacketJumpAmplifier ? packetJumpAmplifier : aux.getJumpAmplifier(player);
+        thisMove.jumpAmplifier = jumpAmplifier;
+        if (jumpAmplifier > data.jumpAmplifier || hasPacketJumpAmplifier && pFrom.isOnGround()) {
             data.jumpAmplifier = jumpAmplifier;
         }
 

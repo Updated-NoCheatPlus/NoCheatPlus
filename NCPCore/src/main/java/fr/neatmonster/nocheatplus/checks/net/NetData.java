@@ -71,7 +71,6 @@ public class NetData extends ACheckData {
 
     // Reentrant lock.
     private final Lock lock = new ReentrantLock();
-    private final Lock locki = new ReentrantLock();
 
     // AttackFrequency
     public ActionFrequency attackFrequencySeconds = new ActionFrequency(16, 500); //16 buckets each with 500ms duration = 8 seconds
@@ -209,8 +208,10 @@ public class NetData extends ACheckData {
     private long acceptedSprintAnchorSequence;
 
     private final LinkedList<DataPacketFlying> flyingQueue = new LinkedList<DataPacketFlying>();
-    /** Maximum amount of packets to store. */
-    private final LinkedList<DataPacketInput> inputQueue = new LinkedList<DataPacketInput>();
+    /** Latest client input, guarded by the flying queue lock. */
+    private DataPacketInput latestInput;
+    /** Client-confirmed Jump Boost level, guarded by the flying queue lock. */
+    private double jumpAmplifier = Double.NaN;
     private final int flyingQueueMaxSize = 60; // Reduce eviction under lag spikes / main-thread stalls.
     /** The maximum of so far already returned sequence values, altered under lock. */
     private long maxSequence = 0;
@@ -237,6 +238,7 @@ public class NetData extends ACheckData {
     public void onJoin(final Player player) {
         resetMovingTeleportDiagnostics();
         teleportQueue.clear();
+        confirmJumpAmplifier(Double.NaN);
         clearFlyingQueue();
         clearKeepAliveTracking();
     }
@@ -244,6 +246,7 @@ public class NetData extends ACheckData {
     public void onLeave(Player player) {
         resetMovingTeleportDiagnostics();
         teleportQueue.clear();
+        confirmJumpAmplifier(Double.NaN);
         clearFlyingQueue();
         clearKeepAliveTracking();
     }
@@ -1019,6 +1022,8 @@ public class NetData extends ACheckData {
         boolean res = false;
         lock.lock();
         packetData.setSprintState(sprintStart, !hasSprintCommand && initialSprinting);
+        packetData.setInput(latestInput);
+        packetData.setJumpAmplifier(jumpAmplifier);
         packetData.setSequence(++maxSequence);
         flyingQueue.addFirst(packetData);
         if (flyingQueue.size() > flyingQueueMaxSize) {
@@ -1026,29 +1031,28 @@ public class NetData extends ACheckData {
             res = true;
         }
         lock.unlock();
-        locki.lock();
-        inputQueue.addFirst(null);
-        if (inputQueue.size() > flyingQueueMaxSize + 1) {
-            inputQueue.removeLast();
-        }
-        locki.unlock();
         return res;
     }
 
-    /**
-     * Update packet to first entry the queue (under lock).
-     * 
-     * @param packetData
-     */
-    public void addInputQueue(final DataPacketInput packetData) {
-        locki.lock();
-        if (inputQueue.isEmpty()) {
-            inputQueue.add(packetData);
-            locki.unlock();
-            return;
+    /** Record a change to the client input state. */
+    public void recordInput(final DataPacketInput input) {
+        lock.lock();
+        try {
+            latestInput = input;
         }
-        inputQueue.set(0, packetData);
-        locki.unlock();
+        finally {
+            lock.unlock();
+        }
+    }
+
+    public void confirmJumpAmplifier(final double amplifier) {
+        lock.lock();
+        try {
+            jumpAmplifier = amplifier;
+        }
+        finally {
+            lock.unlock();
+        }
     }
 
     public void recordSprintCommand(final boolean starting) {
@@ -1152,11 +1156,8 @@ public class NetData extends ACheckData {
         acceptedSprintAnchorSequence = 0;
         maxSequence = 0;
         lastMatchedMoveToSequence = 0;
+        latestInput = null;
         lock.unlock();
-
-        locki.lock();
-        inputQueue.clear();
-        locki.unlock();
     }
 
     /**
@@ -1201,18 +1202,6 @@ public class NetData extends ACheckData {
          */
         final DataPacketFlying[] out = flyingQueue.toArray(new DataPacketFlying[flyingQueue.size()]);
         lock.unlock();
-        return out;
-    }
-
-    /**
-     * Copy the entire input queue (under lock).
-     * 
-     * @return
-     */
-    public DataPacketInput[] copyInputQueue() {
-        locki.lock();
-        final DataPacketInput[] out = inputQueue.toArray(new DataPacketInput[inputQueue.size()]);
-        locki.unlock();
         return out;
     }
 

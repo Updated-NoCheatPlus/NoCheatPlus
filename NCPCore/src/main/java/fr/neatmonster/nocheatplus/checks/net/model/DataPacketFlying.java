@@ -43,6 +43,25 @@ public class DataPacketFlying extends DataLocation {
 
     private SprintStart sprintStart;
     private boolean sprinting;
+    private DataPacketInput input;
+    private double jumpAmplifier = Double.NaN;
+
+    public void setJumpAmplifier(final double amplifier) {
+        jumpAmplifier = amplifier;
+    }
+
+    /** Effect level, zero for no effect or NaN if unknown. */
+    public double getJumpAmplifier() {
+        return jumpAmplifier;
+    }
+
+    public void setInput(final DataPacketInput input) {
+        this.input = input;
+    }
+
+    public DataPacketInput getInput() {
+        return input;
+    }
 
     public void setSprintState(final SprintStart start, final boolean sprinting) {
         sprintStart = start;

@@ -254,7 +254,8 @@ public class LostGround {
         // Reset the jumpPhase.
         data.sfJumpPhase = 0;
         // Update the jump amplifier because we assume the player to be able to jump here.
-        data.jumpAmplifier = MovingUtil.getJumpAmplifier(player, mcAccess);
+        data.jumpAmplifier = Double.isNaN(thisMove.jumpAmplifier)
+                ? MovingUtil.getJumpAmplifier(player, mcAccess) : thisMove.jumpAmplifier;
         // Update speed factors the speed estimation.
         data.adjustMediumProperties(player, from);
         // Tell NoFall that we assume the player to have been on ground somehow.

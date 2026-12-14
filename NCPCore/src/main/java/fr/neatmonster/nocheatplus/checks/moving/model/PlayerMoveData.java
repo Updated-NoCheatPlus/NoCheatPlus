@@ -33,6 +33,8 @@ import fr.neatmonster.nocheatplus.compat.AlmostBoolean;
 public class PlayerMoveData extends MoveData {
 
     public boolean sprinting;
+    /** Jump Boost level at this segment, before accounting for the current jump phase. */
+    public double jumpAmplifier = Double.NaN;
 
     //////////////////////////////////////////////////////////
     // Reset with set, could be lazily set during checking.
@@ -353,6 +355,7 @@ public class PlayerMoveData extends MoveData {
     
     @Override
     protected void resetBase() {
+        jumpAmplifier = Double.NaN;
         // Properties of the player.
         hasAttackSlowDown = false;
         isSneakingOnEdge = false;

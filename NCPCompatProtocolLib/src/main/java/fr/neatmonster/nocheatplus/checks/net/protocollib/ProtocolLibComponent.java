@@ -131,6 +131,9 @@ public class ProtocolLibComponent implements IDisableListener, INotifyReload, Jo
             // If any check that uses flying packets is enabled, register all 
             register("fr.neatmonster.nocheatplus.checks.net.protocollib.MovingFlying", plugin);
             register("fr.neatmonster.nocheatplus.checks.net.protocollib.OutgoingPosition", plugin);
+            if (ServerVersion.isAtLeast("26.3") && TransactionChannel.usesPing()) {
+                register("fr.neatmonster.nocheatplus.checks.net.protocollib.JumpBoostAdapter", plugin);
+            }
         }
         if (worldMan.isActiveAnywhere(CheckType.NET_KEEPALIVEFREQUENCY)) {
             register("fr.neatmonster.nocheatplus.checks.net.protocollib.KeepAliveAdapter", plugin);
@@ -258,8 +261,13 @@ public class ProtocolLibComponent implements IDisableListener, INotifyReload, Jo
     @Override
     public void playerJoins(final Player player) {
         if (!registeredPacketAdapters.isEmpty()) {
-            DataManager.getGenericInstance(player, NetData.class).onJoin(player);
+            final NetData data = DataManager.getGenericInstance(player, NetData.class);
+            data.onJoin(player);
             DataManager.getGenericInstance(player, TransactionChannel.class).onJoin();
+            if (registeredPacketAdapters.stream().anyMatch(JumpBoostAdapter.class::isInstance)) {
+                // A newly created client player receives any existing effects as updates.
+                data.confirmJumpAmplifier(0.0);
+            }
             DataManager.getGenericInstance(player, ClientEntityTracker.class).onJoin(player);
         }
     }
