@@ -81,7 +81,7 @@ public class CreativeFly extends Check {
     public Location check(final Player player, final PlayerLocation from, final PlayerLocation to, 
                           final MovingData data, final MovingConfig cc, final IPlayerData pData,
                           final long time, final int tick,
-                          final boolean useBlockChangeTracker) {
+                          final boolean useBlockChangeTracker, final boolean sprinting) {
 
         // Reset tags, just in case.
         tags.clear();
@@ -93,7 +93,6 @@ public class CreativeFly extends Check {
         final double yDistance = thisMove.yDistance;
         final double hDistance = thisMove.hDistance;
         final boolean flying = gameMode == BridgeMisc.GAME_MODE_SPECTATOR || player.isFlying();
-        final boolean sprinting = player.isSprinting();
         MovingUtil.prepareFullCheck(from, to, thisMove, Math.max(cc.yOnGround, cc.noFallyOnGround));
         // Lost ground, if set so.
         if (model.getGround()) {

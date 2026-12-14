@@ -24,7 +24,6 @@ import org.bukkit.plugin.Plugin;
 import com.comphenix.protocol.PacketType;
 import com.comphenix.protocol.events.ListenerPriority;
 import com.comphenix.protocol.events.PacketEvent;
-import com.comphenix.protocol.reflect.StructureModifier;
 import com.comphenix.protocol.wrappers.EnumWrappers.PlayerAction;
 
 import fr.neatmonster.nocheatplus.checks.CheckType;
@@ -48,7 +47,7 @@ public class EntityActionAdapter extends BaseAdapter {
     }
 
     public EntityActionAdapter(Plugin plugin) {
-        super(plugin, ListenerPriority.LOW, initPacketTypes());
+        super(plugin, ListenerPriority.MONITOR, initPacketTypes());
     }
     
     @Override
@@ -74,12 +73,6 @@ public class EntityActionAdapter extends BaseAdapter {
             StaticLog.logWarning("Failed to fetch player data with " + event.getPacketType() + " for: " + player.toString());
             return;
         }
-        final StructureModifier<PlayerAction> actions = event.getPacket().getPlayerActions();
-        // if (actions.size() != 1) {
-        //     StaticLog.logWarning("Unexpected packet size for EntityActionAdapter: " + actions.size());
-        //     return;
-        // }
-       
         final NetData data = pData.getGenericInstance(NetData.class);
         // (This check might invalidate the current BedLeave implementation...)
         // Currently, we don't discern action types from one another.
@@ -96,6 +89,12 @@ public class EntityActionAdapter extends BaseAdapter {
         // Request a setback
         if (cancel) {
         	data.requestSetBack(player, this, plugin, checkType);
+        }
+        if (!event.isCancelled()) {
+            final PlayerAction action = event.getPacket().getPlayerActions().readSafely(0);
+            if (action == PlayerAction.START_SPRINTING || action == PlayerAction.STOP_SPRINTING) {
+                data.recordSprintCommand(action == PlayerAction.START_SPRINTING);
+            }
         }
     }
 }

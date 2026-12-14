@@ -18,6 +18,41 @@ import org.bukkit.Location;
 
 public class DataPacketFlying extends DataLocation {
 
+    public static final class SprintStart {
+        public final long sequence;
+        private final DataLocation anchor;
+        private volatile boolean validated;
+
+        public SprintStart(final DataPacketFlying packet, final long currentSequence) {
+            sequence = packet == null ? currentSequence : packet.getSequence();
+            anchor = packet == null ? null : new DataLocation(packet.getX(), packet.getY(), packet.getZ(), 0, 0);
+        }
+
+        public boolean hasPositionAnchor() {
+            return anchor != null;
+        }
+
+        public boolean matches(final Location position) {
+            return anchor == null || anchor.isSameBukkitPos(position);
+        }
+
+        public void validate() {
+            validated = true;
+        }
+    }
+
+    private SprintStart sprintStart;
+    private boolean sprinting;
+
+    public void setSprintState(final SprintStart start, final boolean sprinting) {
+        sprintStart = start;
+        this.sprinting = sprinting;
+    }
+
+    public boolean isSprinting() {
+        return sprintStart == null ? sprinting : sprintStart.validated;
+    }
+
     /**
      * Simplified packet content type.
      * @author asofold

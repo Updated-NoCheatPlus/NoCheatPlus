@@ -32,6 +32,8 @@ import fr.neatmonster.nocheatplus.compat.AlmostBoolean;
  */
 public class PlayerMoveData extends MoveData {
 
+    public boolean sprinting;
+
     //////////////////////////////////////////////////////////
     // Reset with set, could be lazily set during checking.
     //////////////////////////////////////////////////////////

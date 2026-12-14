@@ -173,7 +173,7 @@ public class PlayerData implements IPlayerData {
     private ClientVersion clientVersion = ClientVersion.UNKNOWN;
     private boolean sneaking = false;
     private boolean isShiftKeyPressed = false;
-    private boolean sprinting = false;
+    private volatile boolean sprinting = false;
     private Material itemInUse = null;
     private SupportingBlockData supportingBlockData = null;
 
