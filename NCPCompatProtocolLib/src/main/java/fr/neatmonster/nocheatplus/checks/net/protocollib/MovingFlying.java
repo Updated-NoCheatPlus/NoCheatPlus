@@ -277,7 +277,7 @@ public class MovingFlying extends BaseAdapter {
                 }
                 default: {
                     // Continue.
-                    data.addFlyingQueue(packetData); // TODO: Not the optimal position, perhaps.
+                    data.addFlyingQueue(packetData, pData.isSprinting()); // TODO: Not the optimal position, perhaps.
                 }
             }
             // Add as valid packet (exclude invalid coordinates etc. for now).

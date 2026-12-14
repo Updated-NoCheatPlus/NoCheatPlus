@@ -153,7 +153,7 @@ public class ProtocolLibComponent implements IDisableListener, INotifyReload, Jo
             // Fuck 1.7.
             NCPAPIProvider.getNoCheatPlusAPI().getLogManager().info(Streams.STATUS, "Disable UseItemAdapter and VelocityAdapter due to incompatibilities. Using-item status and explosion velocity won't be monitored.");
         }
-        if (worldMan.isActiveAnywhere(CheckType.NET_TOGGLEFREQUENCY)) {
+        if (worldMan.isActiveAnywhere(CheckType.MOVING) || worldMan.isActiveAnywhere(CheckType.NET_TOGGLEFREQUENCY)) {
             register("fr.neatmonster.nocheatplus.checks.net.protocollib.EntityActionAdapter", plugin);
         }
         if (BridgeMisc.hasPlayerInputEvent()) {

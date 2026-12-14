@@ -153,10 +153,10 @@ public class PhysicsEnvelope {
      * @return True, if isJump() returned true while the player is sprinting.
      */
     public static boolean isBunnyhop(final PlayerLocation from, final PlayerLocation to, final IPlayerData pData, boolean fromOnGround, boolean toOnGround, final Player player, boolean forceSetOffGround) {
-        if (!pData.isSprinting()) {
+        final MovingData data = pData.getGenericInstance(MovingData.class);
+        if (!data.playerMoves.getCurrentMove().sprinting) {
             return false;
         }
-        final MovingData data = pData.getGenericInstance(MovingData.class);
         return
                     // 1:  99.9% of cases...
                     isJumpMotion(from, to, player, fromOnGround, toOnGround, false)

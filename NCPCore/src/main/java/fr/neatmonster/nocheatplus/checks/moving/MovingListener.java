@@ -706,6 +706,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         // Feed yawrate and reset moving data positions if necessary.
         final int tick = TickTask.getTick();
         final MovingConfig mCc = pData.getGenericInstance(MovingConfig.class);
+        pData.getGenericInstance(NetData.class).recordAcceptedMove(event.isCancelled() ? null : event.getTo());
         if (!event.isCancelled()) {
             final Location pLoc = player.getLocation();
             onMoveMonitorNotCancelled(player, TrigUtil.isSamePosAndLook(pLoc, from) ? from : pLoc, event.getTo(), now, tick, data, mData, mCc, pData);
@@ -924,6 +925,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
             
             // Normal move: fire from -> to (client onGround from Player#isOnGround at to)
             if (BridgeMisc.isWASDImpulseKnown(player)) data.input.set(player.getCurrentInput());
+            DataPacketFlying toPacket = null;
             {
                 final NetData netData = pData.getGenericInstance(NetData.class);
                 final long lastMatchedToSeq = netData.getLastMatchedMoveToSequence();
@@ -946,6 +948,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
                 for (int idx = 0; idx < scanLimit; idx++) {
                     final DataPacketFlying packetData = flyingQueue[idx];
                     if (packetData != null && packetData.hasPos && TrigUtil.isSamePos(to.getX(), to.getY(), to.getZ(), packetData.getX(), packetData.getY(), packetData.getZ())) {
+                        toPacket = packetData;
                         netData.updateLastMatchedMoveToSequence(packetData.getSequence());
                         break;
                     }
@@ -970,7 +973,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
             }
             data.setPendingBukkitGround(player, data.playerMoves.getFirstPastMove());
             moveInfo.set(player, from, to, cc.yOnGround);
-            checkPlayerMove(player, from, to, 0, moveInfo, debug, data, cc, pData, event, true);
+            checkPlayerMove(player, from, to, 0, moveInfo, debug, data, cc, pData, event, true, toPacket);
         }
         else {
             // Something happened: there was a mismatch between the player's location, and the event's location(s)
@@ -1046,8 +1049,29 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
                     netData.updateLastMatchedMoveToSequence(flyingQueue[toIndex].getSequence());
                 }
                 // 1.1: Not found or too few moves were skipped, return to legacy split moves
-                if (fromIndex < 0 || toIndex < 0 || fromIndex - toIndex <= minGap) {
-                    bukkitSplitMove(player, moveInfo, from, loc, to, debug, data, cc, pData, event);
+                if (fromIndex < 0 || toIndex < 0 || toIndex >= scanLimit || fromIndex - toIndex <= minGap) {
+                    DataPacketFlying locPacket = null;
+                    if (toIndex >= 0 && toIndex < scanLimit) {
+                        for (int i = toIndex + 1; i < flyingQueue.length; i++) {
+                            final DataPacketFlying candidate = flyingQueue[i];
+                            if (candidate == null) {
+                                continue;
+                            }
+                            if (candidate.getSequence() < lastMatchedToSeq) {
+                                break;
+                            }
+                            if (!candidate.matchesBukkitEvent(loc)) {
+                                continue;
+                            }
+                            if (locPacket != null) {
+                                locPacket = null;
+                                break;
+                            }
+                            locPacket = candidate;
+                        }
+                    }
+                    bukkitSplitMove(player, moveInfo, from, loc, to, debug, data, cc, pData, event, locPacket,
+                        toIndex >= 0 && toIndex < scanLimit ? flyingQueue[toIndex] : null);
                     // Cleanup.
                     data.joinOrRespawn = false;
                     aux.returnPlayerMoveInfo(moveInfo);
@@ -1111,7 +1135,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
                                 final String s2 = i == j - 1 || count >= maxSplit ? "to" : "loc";
                                 debug(player, "Split move (packet): " + count + " (" + s1 + " -> " + s2 + ")");
                             }
-                            if (!checkPlayerMove(player, packet, packetTo, count++, moveInfo, debug, data, cc, pData, event, true) 
+                            if (!checkPlayerMove(player, packet, packetTo, count++, moveInfo, debug, data, cc, pData, event, true, segmentToPacket)
                                 && processingEvents.containsKey(player.getName())) {
                                 onMoveMonitorNotCancelled(player, packet, packetTo, System.currentTimeMillis(), TickTask.getTick(), pData.getGenericInstance(CombinedData.class), data, cc, pData);
                                 data.joinOrRespawn = false;
@@ -1134,7 +1158,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
                 }
             }
             else {
-                bukkitSplitMove(player, moveInfo, from, loc, to, debug, data, cc, pData, event);
+                bukkitSplitMove(player, moveInfo, from, loc, to, debug, data, cc, pData, event, null, null);
                 if (debug) {
                     debug(player, "Flying queue is empty. Fallback to Bukkit-based split moves.");
                 }
@@ -1153,14 +1177,15 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
      * So, checking for anything that requires high-precision (like a prediction implementation) during these phases should be avoided.
      */
     private void bukkitSplitMove(final Player player, final PlayerMoveInfo moveInfo, final Location from, final Location loc, final Location to, 
-                                 final boolean debug, final MovingData data, final MovingConfig cc, final IPlayerData pData, final PlayerMoveEvent event) {
+                                 final boolean debug, final MovingData data, final MovingConfig cc, final IPlayerData pData, final PlayerMoveEvent event,
+                                 final DataPacketFlying locPacket, final DataPacketFlying toPacket) {
         // 1: Use player#getLocation() as the "to" location (from->loc).
         data.setPendingBukkitGround(player, data.playerMoves.getFirstPastMove());
         moveInfo.set(player, from, loc, cc.yOnGround);
         if (debug) {
             debug(player, "Split move (bukkit): 1 (from -> loc)");
         }
-        if (!checkPlayerMove(player, from, loc, 1, moveInfo, debug, data, cc, pData, event, false) 
+        if (!checkPlayerMove(player, from, loc, 1, moveInfo, debug, data, cc, pData, event, false, locPacket)
             && processingEvents.containsKey(player.getName())) {
             // Between -> set data accordingly (compare: onPlayerMoveMonitor).
             onMoveMonitorNotCancelled(player, from, loc, System.currentTimeMillis(), TickTask.getTick(), pData.getGenericInstance(CombinedData.class), data, cc, pData);
@@ -1168,7 +1193,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
             // 2: Use player#getLocation() as the "from" location (loc -> to).
             data.setPendingBukkitGround(player, data.playerMoves.getFirstPastMove());
             moveInfo.set(player, loc, to, cc.yOnGround);
-            checkPlayerMove(player, loc, to, 2, moveInfo, debug, data, cc, pData, event, false);
+            checkPlayerMove(player, loc, to, 2, moveInfo, debug, data, cc, pData, event, false, toPacket);
             if (debug) {
                 debug(player, "Split move (bukkit): 2 (loc -> to)");
             }
@@ -1218,7 +1243,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
     private boolean checkPlayerMove(final Player player, final Location from, final Location to, final int multiMoveCount, 
                                     final PlayerMoveInfo moveInfo, final boolean debug, final MovingData data, 
                                     final MovingConfig cc, final IPlayerData pData, final PlayerMoveEvent event,
-                                    final boolean isNormalOrPacketSplitMove) {
+                                    final boolean isNormalOrPacketSplitMove, final DataPacketFlying toPacket) {
         Location newTo = null;
         final PlayerMoveData thisMove = data.playerMoves.getCurrentMove();
         final String playerName = player.getName(); // TODO: Could switch to UUID here (needs more changes).
@@ -1281,6 +1306,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         // Set some data for this move.   //
         ////////////////////////////////////
         thisMove.set(pFrom, pTo);
+        thisMove.sprinting = toPacket == null ? pData.isSprinting() : toPacket.isSprinting();
         thisMove.multiMoveCount = multiMoveCount;
         thisMove.setBackYDistance = pTo.getY() - data.getSetBackY();
         thisMove.tridentRelease = data.consumeTridentReleaseEvent();
@@ -1484,7 +1510,8 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         // 2: Then creativefly
         else if (checkCf) {
             if (newTo == null) {
-                newTo = creativeFly.check(player, pFrom, pTo, data, cc, pData, time, tick, useBlockChangeTracker);
+                newTo = creativeFly.check(player, pFrom, pTo, data, cc, pData, time, tick, useBlockChangeTracker,
+                    toPacket == null ? player.isSprinting() : thisMove.sprinting);
                 //if (checkNf) {
                 //    noFall.check(player, pFrom, pTo, previousSetBackY, data, cc, pData);
                 //}

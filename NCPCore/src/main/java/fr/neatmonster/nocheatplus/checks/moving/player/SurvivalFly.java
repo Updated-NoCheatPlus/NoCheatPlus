@@ -391,7 +391,7 @@ public class SurvivalFly extends Check {
         if (!applyTrackedPush(player, pData, data, to, false)) {
             data.lastCollidingEntitiesLocations = CollisionUtil.getCollidingEntitiesLocations(player);
         }
-        cData.wasSprinting = pData.isSprinting();
+        cData.wasSprinting = thisMove.sprinting;
         cData.wasPressingShift = pData.isShiftKeyPressed();
         cData.wasSlowFalling = !Double.isInfinite(Bridge1_13.getSlowfallingAmplifier(player));
         cData.wasLevitating = !Double.isInfinite(Bridge1_9.getLevitationAmplifier(player));
@@ -800,7 +800,7 @@ public class SurvivalFly extends Check {
             // 1.12 (and below) clients will use cubed inertia, not cubed friction here. The difference isn't significant except for blocking speed and bunnyhopping on soul sand, which are both slower on 1.8
             float frictionMediumFactor = pData.getClientVersion().isAtLeast(ClientVersion.V_1_13) ? data.nextFrictionHorizontal : data.nextFrictionHorizontal * Magic.AIR_HORIZONTAL_INERTIA;
             float acceleration = onGround ? data.walkSpeed * ((pData.getClientVersion().isAtLeast(ClientVersion.V_1_13) ? Magic.DEFAULT_FRICTION_CUBED : Magic.DEFAULT_FRICTION_MULTIPLIED_BY_091_CUBED) / (frictionMediumFactor * frictionMediumFactor * frictionMediumFactor)) : Magic.AIR_ACCELERATION;
-            if (pData.isSprinting()) {
+            if (thisMove.sprinting) {
                 // (We don't use the attribute here due to desync issues, just detect when the player is sprinting and apply the multiplier manually)
                 acceleration += acceleration * 0.3f; // 0.3 is the effective sprinting speed (EntityLiving).
             }
@@ -951,7 +951,7 @@ public class SurvivalFly extends Check {
             return true;
         }
         // If impulses don't need to be inferred from the prediction, illegal sprinting checks can be performed here.
-        if (BridgeMisc.isWASDImpulseKnown(player) && pData.isSprinting()
+        if (BridgeMisc.isWASDImpulseKnown(player) && thisMove.sprinting
             && (data.input.getForwardDir() != ForwardDirection.FORWARD && data.input.getStrafeDir() != StrafeDirection.NONE && data.input.getForwardDir() != ForwardDirection.NONE
                 || player.getFoodLevel() <= 5) // must be checked here as well (besides on toggle sprinting) because players will immediately lose the ability to sprint if food level drops below 5
             ) { 
@@ -1402,7 +1402,7 @@ public class SurvivalFly extends Check {
             boolean forceViolation = false;
             if (found) {
                 // These checks must be performed ex-post because they rely on data that is set after the prediction.
-                if (pData.isSprinting() 
+                if (thisMove.sprinting
                     && (theorInputs[i].getForwardDir() != ForwardDirection.FORWARD && theorInputs[i].getStrafeDir() != StrafeDirection.NONE && theorInputs[i].getForwardDir() != ForwardDirection.NONE
                         || player.getFoodLevel() <= 5)) { 
                     tags.add("illegalsprint");

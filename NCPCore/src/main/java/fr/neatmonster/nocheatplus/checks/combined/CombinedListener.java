@@ -44,6 +44,7 @@ import org.bukkit.util.Vector;
 import fr.neatmonster.nocheatplus.NCPAPIProvider;
 import fr.neatmonster.nocheatplus.checks.CheckListener;
 import fr.neatmonster.nocheatplus.checks.CheckType;
+import fr.neatmonster.nocheatplus.checks.net.NetData;
 import fr.neatmonster.nocheatplus.checks.moving.MovingConfig;
 import fr.neatmonster.nocheatplus.checks.moving.MovingData;
 import fr.neatmonster.nocheatplus.checks.moving.model.PlayerMoveData;
@@ -433,6 +434,7 @@ public class CombinedListener extends CheckListener implements JoinLeaveListener
         final IPlayerData pData = DataManager.getPlayerData(player);
         final CombinedData data = pData.getGenericInstance(CombinedData.class);
         data.resetImprobableData();
+        pData.getGenericInstance(NetData.class).clearFlyingQueue();
         // (Let the player decide)
         // pData.setSprintingState(false);
         // pData.setCrouchingState(false);
@@ -445,6 +447,7 @@ public class CombinedListener extends CheckListener implements JoinLeaveListener
         final CombinedData data = pData.getGenericInstance(CombinedData.class);
         data.resetImprobableData();
         pData.setSprintingState(false);
+        pData.getGenericInstance(NetData.class).clearFlyingQueue();
         pData.setCrouching(false);
     }
 
@@ -499,6 +502,12 @@ public class CombinedListener extends CheckListener implements JoinLeaveListener
             pData.setSprintingState(false);
             return;
         }
+        final boolean allowed = canStartSprinting(event, pData);
+        pData.setSprintingState(allowed);
+        pData.getGenericInstance(NetData.class).confirmSprintStart(event.getPlayer().getLocation(), allowed && !event.isCancelled());
+    }
+
+    private boolean canStartSprinting(final PlayerToggleSprintEvent event, final IPlayerData pData) {
         ////////////////////////////////////////////////////////////////////////////////
         // Player toggled sprinting on: check if they can actually start to sprint... //
         ////////////////////////////////////////////////////////////////////////////////
@@ -511,8 +520,7 @@ public class CombinedListener extends CheckListener implements JoinLeaveListener
             // NOTE: THE BUG ABOVE WAS FIXED WITH THE "WINTER DROP" (around 1.21.3).
             // We do not check for this as it is not worth it at all. Latency and desyncing issues make it too hard handle.
             // NOTE2: Mojang reverted the bug fix above!!
-            pData.setSprintingState(false);
-            return;
+            return false;
         }
         if (BridgeMisc.isUsingItem(event.getPlayer())) {
             // ...In 1.14 and lower, players cannot sprint and use an item at the same time.
@@ -520,27 +528,23 @@ public class CombinedListener extends CheckListener implements JoinLeaveListener
             // NOTE: THE BUG ABOVE WAS FIXED WITH THE "WINTER DROP" (around 1.21.3).
             // We do not check for this as it is not worth it at all. Latency and desyncing issues make it too hard handle.
             // NOTE2: Mojang reverted the bug fix above!!
-            pData.setSprintingState(false);
-            return;
+            return false;
         }
         if (event.getPlayer().getFoodLevel() <= 5) {
             // ...Cannot toggle sprint with low hunger.
-            pData.setSprintingState(false);
-            return;
+            return false;
         }
         if (event.getPlayer().hasPotionEffect(PotionEffectType.BLINDNESS)) {
             // ...Blindness does not break sprinting if the player receives it while already sprinting.
             // The next toggle sprint event however will set it to false.
-            pData.setSprintingState(false);
-            return;
+            return false;
         }
         if (BridgeMisc.isVisuallyCrawling(event.getPlayer())) {
             // ...You cannot toggle sprint in a crawling area, unless you enter it while already sprinting.
-            pData.setSprintingState(false);
-            return;
+            return false;
         }
         // Otherwise, legit.
-        pData.setSprintingState(true);
+        return true;
     }
     
     /** Cancelled events can still affect movement speed, since the mechanic we're checking is client-sided, so don't skip this listener */

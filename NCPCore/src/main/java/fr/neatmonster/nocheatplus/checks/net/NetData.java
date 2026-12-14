@@ -202,6 +202,12 @@ public class NetData extends ACheckData {
      * primary thread. Latest packet is first.
      */
     // TODO: Might extend to synchronize with moving events.
+    private final LinkedList<DataPacketFlying.SprintStart> pendingSprintStarts = new LinkedList<>();
+    private DataPacketFlying.SprintStart sprintStart;
+    private boolean hasSprintCommand;
+    private long sprintStartOverflowSequence;
+    private long acceptedSprintAnchorSequence;
+
     private final LinkedList<DataPacketFlying> flyingQueue = new LinkedList<DataPacketFlying>();
     /** Maximum amount of packets to store. */
     private final LinkedList<DataPacketInput> inputQueue = new LinkedList<DataPacketInput>();
@@ -1009,9 +1015,10 @@ public class NetData extends ACheckData {
      * @param packetData
      * @return If a packet has been removed due to exceeding maximum size.
      */
-    public boolean addFlyingQueue(final DataPacketFlying packetData) {
+    public boolean addFlyingQueue(final DataPacketFlying packetData, final boolean initialSprinting) {
         boolean res = false;
         lock.lock();
+        packetData.setSprintState(sprintStart, !hasSprintCommand && initialSprinting);
         packetData.setSequence(++maxSequence);
         flyingQueue.addFirst(packetData);
         if (flyingQueue.size() > flyingQueueMaxSize) {
@@ -1044,12 +1051,105 @@ public class NetData extends ACheckData {
         locki.unlock();
     }
 
+    public void recordSprintCommand(final boolean starting) {
+        lock.lock();
+        try {
+            hasSprintCommand = true;
+            sprintStart = null;
+            if (!starting) {
+                return;
+            }
+            if (pendingSprintStarts.size() >= flyingQueueMaxSize) {
+                pendingSprintStarts.clear();
+                sprintStartOverflowSequence = Math.max(1, maxSequence);
+            }
+            if (sprintStartOverflowSequence != 0
+                && (flyingQueue.isEmpty() || flyingQueue.getLast().getSequence() <= sprintStartOverflowSequence)) {
+                return;
+            }
+            DataPacketFlying anchor = null;
+            for (final DataPacketFlying packet : flyingQueue) {
+                if (packet.hasPos) {
+                    anchor = packet;
+                    break;
+                }
+            }
+            sprintStart = new DataPacketFlying.SprintStart(anchor, maxSequence);
+            pendingSprintStarts.addLast(sprintStart);
+        }
+        finally {
+            lock.unlock();
+        }
+    }
+
+    public void recordAcceptedMove(final Location to) {
+        lock.lock();
+        try {
+            acceptedSprintAnchorSequence = 0;
+            if (to == null || lastMatchedMoveToSequence == 0) {
+                return;
+            }
+            for (final DataPacketFlying packet : flyingQueue) {
+                if (packet.getSequence() == lastMatchedMoveToSequence) {
+                    if (packet.matchesBukkitEvent(to)) {
+                        acceptedSprintAnchorSequence = packet.getSequence();
+                    }
+                    break;
+                }
+            }
+        }
+        finally {
+            lock.unlock();
+        }
+    }
+
+    private boolean matchesSprintAnchor(final DataPacketFlying.SprintStart start, final Location position) {
+        // Paper can still expose the previous position after a move event.
+        return start.matches(position) || start.sequence == acceptedSprintAnchorSequence;
+    }
+
+    public void confirmSprintStart(final Location position, final boolean allowed) {
+        lock.lock();
+        try {
+            final DataPacketFlying.SprintStart start = pendingSprintStarts.pollFirst();
+            if (start == null) {
+                return;
+            }
+            if (maxSequence - start.sequence > flyingQueueMaxSize
+                || (start.hasPositionAnchor() && (flyingQueue.isEmpty() || start.sequence < flyingQueue.getLast().getSequence()))
+                || !matchesSprintAnchor(start, position)) {
+                pendingSprintStarts.clear();
+                return;
+            }
+            // Keep later starts queued for their own callbacks when several commands share an anchor.
+            if (!start.hasPositionAnchor() && !pendingSprintStarts.isEmpty()) {
+                return;
+            }
+            for (final DataPacketFlying.SprintStart pending : pendingSprintStarts) {
+                if (matchesSprintAnchor(pending, position)) {
+                    return;
+                }
+            }
+            if (allowed) {
+                start.validate();
+            }
+        }
+        finally {
+            lock.unlock();
+        }
+    }
+
     /**
      * Clear the flying/input packet queue (under lock).
      */
     public void clearFlyingQueue() {
         lock.lock();
         flyingQueue.clear();
+        pendingSprintStarts.clear();
+        sprintStart = null;
+        hasSprintCommand = false;
+        sprintStartOverflowSequence = 0;
+        acceptedSprintAnchorSequence = 0;
         maxSequence = 0;
         lastMatchedMoveToSequence = 0;
         lock.unlock();
