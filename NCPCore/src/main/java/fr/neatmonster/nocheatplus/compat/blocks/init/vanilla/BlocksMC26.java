@@ -68,7 +68,7 @@ public class BlocksMC26 implements BlockPropertiesSetup {
             BlockFlags.setBlockFlags("STRAW_BED", BlockFlags.SOLID_GROUND);
             
             BlockProperties.setBlockProps("SHELF_MUSHROOM", BlockProperties.instantType);
-            BlockFlags.addFlags("SHELF_MUSHROOM",  BlockFlags.F_BOUNCE25);
+            BlockFlags.addFlags("SHELF_MUSHROOM",  BlockFlags.F_BOUNCE25 | BlockFlags.F_BED);
             // red shrub added in Instant_plants
         }
         if (ServerVersion.isAtLeast("26.4")) {
@@ -85,7 +85,7 @@ public class BlocksMC26 implements BlockPropertiesSetup {
             BlockProperties.setBlockProps("CHISELED_SOULSHALE", new BlockProperties.BlockProps(BlockProperties.woodPickaxe, 2f, true));
             BlockFlags.setFlagsAs("CHISELED_SOULSHALE", Material.STONE);
             BlockProperties.setBlockProps("ICE_CRYSTAL", new BlockProperties.BlockProps(BlockProperties.woodPickaxe, 1.5f, true));
-            // (Flags aren't needed for crystals)
+            BlockFlags.setBlockFlags("ICE_CRYSTAL", BlockFlags.F_GROUND);
             BlockProperties.setBlockProps("ICICLE", new BlockProperties.BlockProps(BlockProperties.woodPickaxe, 0.5f, true));
                 
         }

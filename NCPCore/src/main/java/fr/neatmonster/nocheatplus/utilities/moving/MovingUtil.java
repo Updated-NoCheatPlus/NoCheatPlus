@@ -47,6 +47,7 @@ import fr.neatmonster.nocheatplus.utilities.location.LocUtil;
 import fr.neatmonster.nocheatplus.utilities.location.PlayerLocation;
 import fr.neatmonster.nocheatplus.utilities.location.RichBoundsLocation;
 import fr.neatmonster.nocheatplus.utilities.map.BlockProperties;
+import fr.neatmonster.nocheatplus.compat.versions.GenericVersion;
 import fr.neatmonster.nocheatplus.utilities.map.MapUtil;
 import fr.neatmonster.nocheatplus.utilities.math.TrigUtil;
 
@@ -142,8 +143,9 @@ public class MovingUtil {
                     !loc.isInLiquid() 
                     // Observed with head free, but feet clearly in water:
                     // lift off from water (not 100% easy to do).
-                    || !BlockProperties.isLiquid(loc.getBlockType())
-                    || !BlockProperties.isLiquid(loc.getBlockTypeAbove())
+                    // 26.3+: any liquid contact prevents starting to glide.
+                    || !GenericVersion.isAtLeast(player, "26.3")
+                    && (!BlockProperties.isLiquid(loc.getBlockType()) || !BlockProperties.isLiquid(loc.getBlockTypeAbove()))
                 )
                 // Minecraft does not allow players to toggle glide on with levitation.
                 && Double.isInfinite(Bridge1_9.getLevitationAmplifier(player))

@@ -147,7 +147,8 @@ public class EntityActivityAdapter extends BaseAdapter {
                 boolean move = type != PacketType.Play.Server.ENTITY_LOOK;
                 EntityPacketReader.Relative relative = EntityPacketReader.readRelative(packet, move, look);
                 if (relative != null) {
-                    tracker.onRelativeMove(player, relative.id, relative.dx, relative.dy, relative.dz, relative.hasPosition, relative.yaw, relative.pitch);
+                    tracker.onRelativeMove(player, relative.id, relative.dx, relative.dy, relative.dz, relative.hasPosition, relative.yaw, relative.pitch,
+                            relative.steps, relative.startImmediately);
                 }
             }
             else if (type == PacketType.Play.Server.ENTITY_TELEPORT || type == PacketType.Play.Server.ENTITY_POSITION_SYNC) {
@@ -155,7 +156,7 @@ public class EntityActivityAdapter extends BaseAdapter {
                 if (absolute != null) {
                     tracker.onAbsoluteMove(player, absolute.id, absolute.x, absolute.y, absolute.z,
                             absolute.relativeX, absolute.relativeY, absolute.relativeZ, absolute.yaw, absolute.pitch,
-                            type == PacketType.Play.Server.ENTITY_TELEPORT);
+                            type == PacketType.Play.Server.ENTITY_TELEPORT, absolute.steps, absolute.startImmediately);
                 }
             }
             else if (type == PacketType.Play.Server.ENTITY_DESTROY) {

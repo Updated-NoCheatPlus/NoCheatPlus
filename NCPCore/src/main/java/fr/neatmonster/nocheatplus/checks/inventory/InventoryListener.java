@@ -84,7 +84,7 @@ import fr.neatmonster.nocheatplus.worlds.WorldFactoryArgument;
  * 
  * @see InventoryEvent
  */
-public class InventoryListener  extends CheckListener implements JoinLeaveListener {
+public class InventoryListener extends CheckListener implements JoinLeaveListener {
     
     // Checks
     /** More Inventory check */
@@ -100,9 +100,6 @@ public class InventoryListener  extends CheckListener implements JoinLeaveListen
     private final FastConsume fastConsume = addCheck(new FastConsume());
     
     private final Gutenberg gutenberg = addCheck(new Gutenberg());
-    
-    /** The open check */
-    private final Open open = addCheck(new Open());
     
     // Other/Auxiliary stuff
     private boolean keepCancel = false;
@@ -410,7 +407,7 @@ public class InventoryListener  extends CheckListener implements JoinLeaveListen
                 // Don't allow players to open inventories on set-backs.
                 event.setCancelled(true);
                 data.inventoryOpenTime = 0; // Just to be sure
-                if (pData.isDebugActive(CheckType.INVENTORY_OPEN)) {
+                if (pData.isDebugActive(CheckType.INVENTORY)) {
                     debug(player, "InventoryOpenEvent: attempted to open a container during set back processing; reset timing data and prevent opening.");
                 }
             }
@@ -436,10 +433,9 @@ public class InventoryListener  extends CheckListener implements JoinLeaveListen
         data.fastConsumeInteract = System.currentTimeMillis();
         data.fastConsumeFood = null;
         if (event.getPreviousSlot() != event.getNewSlot()) {
-            if (open.check(player)) {
-                if (pData.isDebugActive(CheckType.INVENTORY_OPEN)) {
-                    debug(player, "Force-close inventory on changing slots.");
-                }
+            player.closeInventory();
+            if (pData.isDebugActive(CheckType.INVENTORY)) {
+                debug(player, "Force-close inventory on changing slots.");
             }
         }   
     }
@@ -449,10 +445,9 @@ public class InventoryListener  extends CheckListener implements JoinLeaveListen
         // Data is reset regardless of cancellation state (better safe than sorry)
         final Player player = event.getPlayer();
         final IPlayerData pData = DataManager.getPlayerData(player);
-        if (open.check(event.getPlayer())) {
-            if (pData.isDebugActive(CheckType.INVENTORY_OPEN)) {
-                debug(player, "Force-close inventory on changing worlds.");
-            }
+        event.getPlayer().closeInventory();
+        if (pData.isDebugActive(CheckType.INVENTORY)) {
+            debug(player, "Force-close inventory on changing worlds.");
         }
     }
 
@@ -461,10 +456,9 @@ public class InventoryListener  extends CheckListener implements JoinLeaveListen
         final Player player = event.getPlayer();
         final IPlayerData pData = DataManager.getPlayerData(player);
         // Can't break blocks with inventory open.
-        if (open.check(event.getPlayer())) {
-            if (pData.isDebugActive(CheckType.INVENTORY_OPEN)) {
-                debug(player, "Force-close inventory on breaking blocks (cheat prevention).");
-            }
+        event.getPlayer().closeInventory();
+        if (pData.isDebugActive(CheckType.INVENTORY)) {
+            debug(player, "Force-close inventory on breaking blocks (cheat prevention).");
         }
     }
 
@@ -472,10 +466,9 @@ public class InventoryListener  extends CheckListener implements JoinLeaveListen
     public void onPlacingBlocks(final BlockPlaceEvent event) {
         final IPlayerData pData = DataManager.getPlayerData(event.getPlayer());
         // Can't place blocks with inventory open.
-        if (open.check(event.getPlayer())) {
-            if (pData.isDebugActive(CheckType.INVENTORY_OPEN)) {
-                debug(event.getPlayer(), "Force-close inventory on placing blocks (cheat prevention).");
-            }
+        event.getPlayer().closeInventory();
+        if (pData.isDebugActive(CheckType.INVENTORY)) {
+            debug(event.getPlayer(), "Force-close inventory on placing blocks (cheat prevention).");
         }
     }
     
@@ -483,10 +476,9 @@ public class InventoryListener  extends CheckListener implements JoinLeaveListen
     public void onPlayerPortal(final PlayerPortalEvent event) {
         // Note: ignore cancelother setting.
         final IPlayerData pData = DataManager.getPlayerData(event.getPlayer());
-        if (open.check(event.getPlayer())) {
-            if (pData.isDebugActive(CheckType.INVENTORY_OPEN)) {
-                debug(event.getPlayer(), "Force-close inventory on using a portal.");
-            }
+        event.getPlayer().closeInventory();
+        if (pData.isDebugActive(CheckType.INVENTORY)) {
+            debug(event.getPlayer(), "Force-close inventory on using a portal.");
         }
     }
     
@@ -494,10 +486,9 @@ public class InventoryListener  extends CheckListener implements JoinLeaveListen
     public void onPlayerRespawn(final PlayerRespawnEvent event) {
         // NOTE: Data is reset regardless of cancellation state (better safe than sorry)
         final IPlayerData pData = DataManager.getPlayerData(event.getPlayer());
-        if (open.check(event.getPlayer())) {
-            if (pData.isDebugActive(CheckType.INVENTORY_OPEN)) {
-                debug(event.getPlayer(), "Force-close inventory on respawning.");
-            }
+        event.getPlayer().closeInventory();
+        if (pData.isDebugActive(CheckType.INVENTORY)) {
+            debug(event.getPlayer(), "Force-close inventory on respawning.");
         }
     }
     
@@ -508,10 +499,9 @@ public class InventoryListener  extends CheckListener implements JoinLeaveListen
         if (entity instanceof Player) {
             final Player player = (Player) entity;
             final IPlayerData pData = DataManager.getPlayerData(player);
-            if (open.check(player)) {
-                if (pData.isDebugActive(CheckType.INVENTORY_OPEN)) {
+            player.closeInventory();
+            if (pData.isDebugActive(CheckType.INVENTORY)) {
                     debug(player, "Force-close inventory on death.");
-                }
             }
         }
     }
@@ -519,20 +509,17 @@ public class InventoryListener  extends CheckListener implements JoinLeaveListen
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
     public void onPlayerSleep(final PlayerBedEnterEvent event) {
         final IPlayerData pData = DataManager.getPlayerData(event.getPlayer());
-        if (open.check(event.getPlayer())) {
-            if (pData.isDebugActive(CheckType.INVENTORY_OPEN)) {
+        event.getPlayer().closeInventory();
+        if (pData.isDebugActive(CheckType.INVENTORY)) {
                 debug(event.getPlayer(), "Force-close inventory on sleeping.");
-            }
         }
     }
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
     public void onPlayerWake(final PlayerBedLeaveEvent event) {
         final IPlayerData pData = DataManager.getPlayerData(event.getPlayer());
-        if (open.check(event.getPlayer())) {
-            if (pData.isDebugActive(CheckType.INVENTORY_OPEN)) {
-                debug(event.getPlayer(), "Force-close inventory on waking up.");
-            }
+        if (pData.isDebugActive(CheckType.INVENTORY)) {
+            debug(event.getPlayer(), "Force-close inventory on waking up.");
         }
     }
     
@@ -554,21 +541,20 @@ public class InventoryListener  extends CheckListener implements JoinLeaveListen
         final Entity entity = event.getEntity();
         if (entity instanceof Player) {
             final IPlayerData pData = DataManager.getPlayerData((Player) entity);
-            if (open.check((Player) entity)) {
-                if (pData.isDebugActive(CheckType.INVENTORY_OPEN)) {
-                    debug((Player) entity, "Force-close inventory on using a portal (entity).");
-                }
+            ((Player) entity).closeInventory();
+            if (pData.isDebugActive(CheckType.INVENTORY)) {
+                debug((Player) entity, "Force-close inventory on using a portal (entity).");
             }
         }
         else {
             for (final Entity passenger : handleVehicles.getHandle().getEntityPassengers(entity)) {
                 if (passenger instanceof Player) {
                 	final IPlayerData pData = DataManager.getPlayerData((Player) entity);
-                    if (open.check((Player) passenger)) {
-                        if (pData.isDebugActive(CheckType.INVENTORY_OPEN)) {
-                            debug((Player) passenger, "Force-close inventory of passenger on using a portal, passenger: " + passenger.toString());
-                        }
+                	((Player) passenger).closeInventory();
+                    if (pData.isDebugActive(CheckType.INVENTORY)) {
+                        debug((Player) passenger, "Force-close inventory of passenger on using a portal, passenger: " + passenger.toString());
                     }
+                    
                 }
             }
         }
@@ -609,26 +595,6 @@ public class InventoryListener  extends CheckListener implements JoinLeaveListen
             // Already closed inventory; no need to also check for open-on-move.
             return;
         }
-        // Determine if the inventory should be closed.
-        if (cc.openCancelOnMove && !pData.hasBypass(CheckType.INVENTORY_OPEN, event.getPlayer())) {
-            if (InventoryUtil.hasInventoryOpen(event.getPlayer()) && open.checkOnMove(event.getPlayer(), pData)) {
-                event.getPlayer().closeInventory(); // Do not call open.check() here. <- Uhm... Why did I write this note?
-                if (pData.isDebugActive(CheckType.INVENTORY_OPEN)) {
-                    debug(event.getPlayer(), "Player is actively moving: force-close open inventory.");
-                }
-            }
-        }
-    }
-    
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onPlayerTeleport(final PlayerTeleportEvent event) {
-        // NOTE: Data is reset regardless of cancellation state (better safe than sorry)
-        final IPlayerData pData = DataManager.getPlayerData(event.getPlayer());
-        if (open.check(event.getPlayer())) {
-            if (pData.isDebugActive(CheckType.INVENTORY_OPEN)) {
-                debug(event.getPlayer(), "Force-close inventory on teleporting.");
-            }
-        }
     }
 
     @Override
@@ -637,7 +603,7 @@ public class InventoryListener  extends CheckListener implements JoinLeaveListen
         final IPlayerData pData = DataManager.getPlayerData(player);
         final InventoryData data = pData.getGenericInstance(InventoryData.class);
         data.inventoryOpenTime = 0;
-        if (pData.isDebugActive(CheckType.INVENTORY_OPEN)) {
+        if (pData.isDebugActive(CheckType.INVENTORY)) {
             debug(player, "Reset inventory timings data on join.");
         }
     }
@@ -645,10 +611,9 @@ public class InventoryListener  extends CheckListener implements JoinLeaveListen
     @Override
     public void playerLeaves(Player player) {
         final IPlayerData pData = DataManager.getPlayerData(player);
-        if (open.check(player)) {
-            if (pData.isDebugActive(CheckType.INVENTORY_OPEN)) {
-                debug(player, "Force-close inventory on leaving the server.");
-            }
+        player.closeInventory();
+        if (pData.isDebugActive(CheckType.INVENTORY)) {
+            debug(player, "Force-close inventory on leaving the server.");
         }
     }
 

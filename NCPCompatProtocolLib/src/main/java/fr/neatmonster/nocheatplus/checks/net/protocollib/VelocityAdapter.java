@@ -24,6 +24,8 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.util.Vector;
 
 import com.comphenix.protocol.PacketType;
+import com.comphenix.protocol.PacketType.Protocol;
+import com.comphenix.protocol.PacketType.Sender;
 import com.comphenix.protocol.events.ListenerPriority;
 import com.comphenix.protocol.events.PacketContainer;
 import com.comphenix.protocol.events.PacketEvent;
@@ -41,11 +43,25 @@ import fr.neatmonster.nocheatplus.players.IPlayerData;
  * Adapter for handling velocity related packet
  */
 public class VelocityAdapter extends BaseAdapter {
+    /** 26.4+: explosion knockback, added to the current motion. Null before 26.4. */
+    private static final PacketType ADD_ENTITY_MOTION = findAddEntityMotionType();
+
+    private static PacketType findAddEntityMotionType() {
+        try {
+            return PacketType.fromClass(Class.forName("net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket"));
+        }
+        catch (Throwable t) {
+            return ProtocolLibComponent.findPacketTypeByName(Protocol.PLAY, Sender.SERVER, "AddEntityMotion");
+        }
+    }
+
     private static PacketType[] initPacketTypes() {
-        final List<PacketType> types = new LinkedList<PacketType>(Arrays.asList(
-                PacketType.Play.Server.EXPLOSION,
-                PacketType.Play.Server.ENTITY_VELOCITY
-        ));
+        final List<PacketType> types = new LinkedList<PacketType>(Arrays.asList(PacketType.Play.Server.ENTITY_VELOCITY));
+        if (ADD_ENTITY_MOTION != null) {
+            // The explosion packet no longer carries the player knockback.
+            types.add(ADD_ENTITY_MOTION);
+        }
+        else types.add(PacketType.Play.Server.EXPLOSION);
         return types.toArray(new PacketType[types.size()]);
     }
 
@@ -73,9 +89,28 @@ public class VelocityAdapter extends BaseAdapter {
         }
         if (event.getPacketType() == PacketType.Play.Server.EXPLOSION) {
             handleExplosionPacket(event);
-        } else {
+        } 
+        else if (event.getPacketType().equals(ADD_ENTITY_MOTION)) {
+            handleAddEntityMotionPacket(event);
+        } 
+        else {
             handleEntityVelocityPacket(event);
         }
+    }
+
+    private void handleAddEntityMotionPacket(PacketEvent event) {
+        final Player player = event.getPlayer();
+        final PacketContainer packet = event.getPacket();
+        final Integer id = packet.getIntegers().readSafely(0);
+        // Sent with the vehicle's id while riding; the passenger itself is not pushed.
+        if (id == null || id != player.getEntityId()) return;
+        final IPlayerData pData = DataManager.getPlayerData(player);
+        if (!pData.isCheckActive(CheckType.MOVING, player)) return;
+        final Vector vec = packet.getVectors().readSafely(0);
+        if (vec == null || vec.getX() == 0.0 && vec.getY() == 0.0 && vec.getZ() == 0.0) return;
+        final MovingData data = pData.getGenericInstance(MovingData.class);
+        final MovingConfig cc = pData.getGenericInstance(MovingConfig.class);
+        data.addVelocity(player, cc, vec.getX(), vec.getY(), vec.getZ(), VelocityFlags.ORIGIN_EXPLOSION | VelocityFlags.ADDITIVE);
     }
 
     private void handleEntityVelocityPacket(PacketEvent event) {

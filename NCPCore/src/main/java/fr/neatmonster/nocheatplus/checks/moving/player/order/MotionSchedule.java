@@ -37,6 +37,8 @@ import fr.neatmonster.nocheatplus.compat.versions.ClientVersion;
  *     Sent strafe, forward, jump, shift, and sprint. {@code travel()} is split into air, fluid, and elytra.
  *     Slime step, honey, bubble, and the stuck-speed store run after friction ({@code applyEffectsFromBlocks}).
  *     Jump keeps {@code max(jumpPower, currentY)}. Slow falling is sampled after {@code move()}.</li>
+ * <li>{@link #FROM_26_4} — 26.4 and above. Same order as {@link #FROM_1_21_2}, but {@code jumpOutOfFluid} only
+ *     fires while jumping or swimming.</li>
  * </ul>
  * {@link fr.neatmonster.nocheatplus.checks.moving.player.SurvivalFly} and
  * {@link fr.neatmonster.nocheatplus.checks.moving.player.HiddenMotionReconstructor} both walk {@link #forVersion}.
@@ -78,6 +80,9 @@ public final class MotionSchedule {
 
     /** First protocol that sends player input and splits {@code travel()}. Same cut as {@link BridgeMisc#isWASDImpulseKnown}. */
     public static final ClientVersion FROM_1_21_2_SINCE = ClientVersion.V_1_21_2;
+
+    /** First protocol where {@code jumpOutOfFluid} needs jump input or swimming. */
+    public static final ClientVersion FROM_26_4_SINCE = ClientVersion.V_26_4;
 
     private static final List<MotionPhaseId> ORDER_THROUGH_1_12 = List.of(
             MotionPhaseId.FLUID_CURRENT,
@@ -155,6 +160,7 @@ public final class MotionSchedule {
             GravitySample.BEFORE_MOVE,
             JumpVertical.REPLACE,
             LiquidModel.FIXED_GRAVITY,
+            false,
             ORDER_THROUGH_1_12
     );
 
@@ -171,6 +177,7 @@ public final class MotionSchedule {
             GravitySample.BEFORE_MOVE,
             JumpVertical.REPLACE,
             LiquidModel.FLUID_FALLING,
+            false,
             ORDER_FROM_1_13
     );
 
@@ -187,6 +194,21 @@ public final class MotionSchedule {
             GravitySample.AFTER_MOVE,
             JumpVertical.KEEP_IF_HIGHER,
             LiquidModel.FLUID_FALLING,
+            false,
+            ORDER_FROM_1_21_2
+    );
+
+    /** 26.4 and above. {@link #FROM_1_21_2} plus the input-gated {@code jumpOutOfFluid}. */
+    public static final MotionSchedule FROM_26_4 = new MotionSchedule(
+            "26.4-and-above",
+            true,
+            true,
+            true,
+            true,
+            GravitySample.AFTER_MOVE,
+            JumpVertical.KEEP_IF_HIGHER,
+            LiquidModel.FLUID_FALLING,
+            true,
             ORDER_FROM_1_21_2
     );
 
@@ -198,12 +220,13 @@ public final class MotionSchedule {
     private final GravitySample gravitySample;
     private final JumpVertical jumpVertical;
     private final LiquidModel liquidModel;
+    private final boolean liquidExitNeedsJump;
     private final List<MotionPhaseId> phases;
 
     private MotionSchedule(final String name, final boolean inputKnown, final boolean travelSplit,
             final boolean blockEffectsAfterFriction, final boolean swimming,
             final GravitySample gravitySample, final JumpVertical jumpVertical, final LiquidModel liquidModel,
-            final List<MotionPhaseId> phases) {
+            final boolean liquidExitNeedsJump, final List<MotionPhaseId> phases) {
         this.name = name;
         this.inputKnown = inputKnown;
         this.travelSplit = travelSplit;
@@ -212,6 +235,7 @@ public final class MotionSchedule {
         this.gravitySample = gravitySample;
         this.jumpVertical = jumpVertical;
         this.liquidModel = liquidModel;
+        this.liquidExitNeedsJump = liquidExitNeedsJump;
         this.phases = Collections.unmodifiableList(phases);
     }
 
@@ -225,6 +249,9 @@ public final class MotionSchedule {
     public static MotionSchedule forVersion(final ClientVersion version) {
         if (version == null || version.isAtMost(THROUGH_1_12_UNTIL)) {
             return THROUGH_1_12;
+        }
+        if (version.isAtLeast(FROM_26_4_SINCE)) {
+            return FROM_26_4;
         }
         if (version.isAtLeast(FROM_1_21_2_SINCE)) {
             return FROM_1_21_2;
@@ -271,6 +298,18 @@ public final class MotionSchedule {
 
     public LiquidModel liquidModel() {
         return liquidModel;
+    }
+
+    /**
+     * Whether {@link MotionPhaseId#LIQUID_EXIT} may set 0.3 this tick.
+     * The boost ran at the end of the previous tick, and input packets only arrive on change,
+     * so callers pass the current or previous jump state.
+     *
+     * @param jumpInput Jump held on the previous tick, or input unknown.
+     * @param swimming  Swimming pose.
+     */
+    public boolean allowsLiquidExit(final boolean jumpInput, final boolean swimming) {
+        return !liquidExitNeedsJump || jumpInput || swimming;
     }
 
     public List<MotionPhaseId> phases() {

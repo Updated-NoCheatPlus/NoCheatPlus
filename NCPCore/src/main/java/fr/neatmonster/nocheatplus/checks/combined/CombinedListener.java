@@ -329,6 +329,11 @@ public class CombinedListener extends CheckListener implements JoinLeaveListener
     private final boolean isLowerthan1_20 = ServerVersion.isLowerThan("1.20");
     private final boolean isB1_20_1_20_5 = ServerVersion.isMinecraftVersionBetween("1.20", true, "1.20.6", false);
     private final boolean isLowerthan1_21_2 = ServerVersion.isLowerThan("1.21.2");
+    private final boolean is1_21_2_1_21_5 = ServerVersion.isMinecraftVersionBetween("1.21.2", true, "1.21.5", false);
+    private final boolean is1_21_5_1_21_8 = ServerVersion.isMinecraftVersionBetween("1.21.5", true, "1.21.8", false);
+    private final boolean isLowerthan1_26 = ServerVersion.isLowerThan("26.1");
+    private final boolean is26 = ServerVersion.isLowerThan("26.3");
+    private final boolean isLowerthan1_27 = ServerVersion.isLowerThan("27");
     
     private ClientVersion configurePlayerVersion(final IPlayerData pData, final boolean debug) {
         if (isLowerthan1_7) {
@@ -372,6 +377,21 @@ public class CombinedListener extends CheckListener implements JoinLeaveListener
         }
         if (isLowerthan1_21_2) {
             return ClientVersion.V_1_20_6;
+        }
+        if (is1_21_2_1_21_5) {
+            return ClientVersion.V_1_21_4;
+        }
+        if (is1_21_5_1_21_8) {
+            return ClientVersion.V_1_21_7;
+        }
+        if (isLowerthan1_26) {
+            return ClientVersion.V_1_21_11;
+        }
+        if (is26) {
+            return ClientVersion.V_26_1;
+        }
+        if (isLowerthan1_27) {
+            return ClientVersion.V_26_4;
         }
         return ClientVersion.HIGHER_THAN_KNOWN_VERSIONS;
     }

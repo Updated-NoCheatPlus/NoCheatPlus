@@ -148,7 +148,6 @@ public class Permissions {
     public static final RegisteredPermission  INVENTORY_GUTENBERG          = add(INVENTORY + ".gutenberg");
     public static final RegisteredPermission  INVENTORY_INSTANTBOW         = add(INVENTORY + ".instantbow");
     public static final RegisteredPermission  INVENTORY_MOREINVENTORY      = add(INVENTORY + ".moreinventory");
-    public static final RegisteredPermission  INVENTORY_OPEN               = add(INVENTORY + ".open");
 
     public static final RegisteredPermission  NET                          = add(CHECKS + ".net");
     public static final RegisteredPermission  NET_ATTACKFREQUENCY          = add(NET + ".attackfrequency");

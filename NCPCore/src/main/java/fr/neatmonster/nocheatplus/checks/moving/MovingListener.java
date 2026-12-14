@@ -60,7 +60,6 @@ import fr.neatmonster.nocheatplus.checks.combined.Combined;
 import fr.neatmonster.nocheatplus.checks.combined.CombinedConfig;
 import fr.neatmonster.nocheatplus.checks.combined.CombinedData;
 import fr.neatmonster.nocheatplus.checks.combined.Improbable;
-import fr.neatmonster.nocheatplus.checks.inventory.Open;
 import fr.neatmonster.nocheatplus.checks.moving.envelope.PhysicsEnvelope;
 import fr.neatmonster.nocheatplus.checks.moving.model.PlayerMoveData;
 import fr.neatmonster.nocheatplus.checks.moving.model.PlayerMoveInfo;
@@ -620,7 +619,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
             // Remember the position teleported from.
             data.crossWorldFrom = new SimplePositionWithLook(from.getX(), from.getY(), from.getZ(), from.getYaw(), from.getPitch());
             // Force close any inventory.
-            Open.checkClose(player);
+            player.closeInventory();
         }
         else {
             // Reset last cross world position.
@@ -1395,7 +1394,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
                     newTo = data.getSetBack(from); // (OK, cross-world)
                     checkNf = false;
                     // Force close any inventory.
-                    Open.checkClose(player);
+                    player.closeInventory();
                     NCPAPIProvider.getNoCheatPlusAPI().getLogManager().warning(Streams.STATUS, CheckUtils.getLogMessagePrefix(player, CheckType.MOVING) + " Player move end point seems to be set wrongly.");
                 }
                 // Always reset.
@@ -1408,7 +1407,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
                     newTo = data.getSetBack(from);
                     checkNf = false;
                     // Force close any inventory.
-                    Open.checkClose(player);
+                    player.closeInventory();
                     NCPAPIProvider.getNoCheatPlusAPI().getLogManager().warning(Streams.STATUS, CheckUtils.getLogMessagePrefix(player, CheckType.MOVING) + " Player move end point seems to be set wrongly.");
                 }
             }

@@ -783,7 +783,16 @@ public class RichEntityLocation extends RichBoundsLocation {
                     pushingVector = pushingVector.normalize();
                 }
                 pushingVector = pushingVector.multiply(flowSpeedMultiplier); 
-                if (Math.abs(xDistance) < Magic.NEGLIGIBLE_SPEED_THRESHOLD 
+                if (GenericVersion.isAtLeast(entity, "26.4")) {
+                    // The minimum applies to the resulting horizontal speed (old speed + push), not to the old speed per axis.
+                    final double pushLength = pushingVector.length();
+                    final double resultX = xDistance + pushingVector.getX();
+                    final double resultZ = zDistance + pushingVector.getZ();
+                    if (resultX * resultX + resultZ * resultZ < 9.0E-6 && pushLength > 1.0E-5F && pushLength < 0.0045000000000000005) {
+                        pushingVector = pushingVector.normalize().multiply(0.0045000000000000005);
+                    }
+                }
+                else if (Math.abs(xDistance) < Magic.NEGLIGIBLE_SPEED_THRESHOLD
                     && Math.abs(zDistance) < Magic.NEGLIGIBLE_SPEED_THRESHOLD
                     && pushingVector.length() < 0.0045000000000000005) {
                     pushingVector = pushingVector.normalize().multiply(0.0045000000000000005);

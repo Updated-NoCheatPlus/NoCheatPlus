@@ -110,11 +110,12 @@ public enum ClientVersion {
     V_26_1(775),
     V_26_2(776),
     V_26_3(777),
+    V_26_4(778),
     
 
 
     LOWER_THAN_KNOWN_VERSIONS(V_1_7_2.protocolID - 1, false),
-    HIGHER_THAN_KNOWN_VERSIONS(V_26_1.protocolID + 1, false),
+    HIGHER_THAN_KNOWN_VERSIONS(V_26_4.protocolID + 1, false),
     UNKNOWN(-1, false);
 
     private final int protocolID;

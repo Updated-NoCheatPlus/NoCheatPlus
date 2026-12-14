@@ -14,6 +14,7 @@
  */
 package fr.neatmonster.nocheatplus.checks.net.entity;
 
+import java.util.ArrayList;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -79,6 +80,15 @@ public final class ClientEntity {
     private double pushZ;
     private double width;
     private double height;
+    /** 26.3+ living entities walk a queue of weighted steps instead of easing straight to the target. */
+    private boolean stepped;
+    private int interpolationTicks;
+    private int stepWeight;
+    private final ArrayList<PathStep> path = new ArrayList<PathStep>();
+    private float remainingTicks;
+    private float totalWeight;
+    private float targetYaw;
+    private float targetPitch;
 
     ClientEntity(int id) {
         this.id = id;
@@ -121,8 +131,28 @@ public final class ClientEntity {
         copy.pushZ = pushZ;
         copy.width = width;
         copy.height = height;
+        copy.stepped = stepped;
+        copy.interpolationTicks = interpolationTicks;
+        copy.stepWeight = stepWeight;
+        for (PathStep step : path) {
+            copy.path.add(step.copy());
+        }
+        copy.remainingTicks = remainingTicks;
+        copy.totalWeight = totalWeight;
+        copy.targetYaw = targetYaw;
+        copy.targetPitch = targetPitch;
         copy.tracked.copyFrom(tracked);
         return copy;
+    }
+
+    /**
+     * Switch to the 26.3+ stepped interpolation. {@code interpolationTicks} is how long the client
+     * takes to walk the queue after each packet, {@code stepWeight} the weight of a plain move.
+     */
+    void useSteppedInterpolation(int interpolationTicks, int stepWeight) {
+        this.stepped = true;
+        this.interpolationTicks = interpolationTicks;
+        this.stepWeight = stepWeight;
     }
 
     /** Feet of a snapshot copy. The tracked entity keeps its own interpolation. */
@@ -157,9 +187,50 @@ public final class ClientEntity {
         if (pitch != null) {
             this.pitch = pitch.floatValue();
         }
+        path.clear();
+        remainingTicks = 0.0F;
+        totalWeight = 0.0F;
+        targetYaw = this.yaw;
+        targetPitch = this.pitch;
     }
 
-    void beginRelative(long dx, long dy, long dz, boolean hasPosition, Float yaw, Float pitch) {
+    /**
+     * @param pathSteps 26.3+ stepped delta, each {dx, dy, dz, ticks} chained from the previous step.
+     *                  Null for a plain delta.
+     */
+    void beginRelative(long dx, long dy, long dz, boolean hasPosition, Float yaw, Float pitch,
+            long[][] pathSteps, boolean startImmediately) {
+        if (stepped && positionKnown) {
+            float newYaw = yaw == null ? targetYaw : yaw.floatValue();
+            float newPitch = pitch == null ? targetPitch : pitch.floatValue();
+            applyRotation(yaw, pitch);
+            if (!uncertain && steps <= 0) {
+                fromX = x;
+                fromY = y;
+                fromZ = z;
+            }
+            double[][] points = null;
+            if (hasPosition) {
+                if (pathSteps != null && pathSteps.length > 0) {
+                    points = new double[pathSteps.length][];
+                    for (int index = 0; index < pathSteps.length; index++) {
+                        long[] step = pathSteps[index];
+                        tracked.addEncoded(step[0], step[1], step[2]);
+                        points[index] = new double[] { tracked.x, tracked.y, tracked.z, step[3] };
+                    }
+                }
+                else {
+                    tracked.addEncoded(dx, dy, dz);
+                    points = new double[][] { { tracked.x, tracked.y, tracked.z, -1.0D } };
+                }
+                serverX = tracked.x;
+                serverY = tracked.y;
+                serverZ = tracked.z;
+            }
+            interpolatePath(points, newYaw, newPitch, startImmediately && pathSteps != null);
+            uncertain = true;
+            return;
+        }
         applyRotation(yaw, pitch);
         if (!hasPosition || !positionKnown) {
             return;
@@ -177,7 +248,40 @@ public final class ClientEntity {
         uncertain = true;
     }
 
-    void beginAbsolute(double x, double y, double z, Float yaw, Float pitch, boolean snap) {
+    /**
+     * @param pathSteps 26.3+ position-sync path, each {x, y, z, ticks}. Null for a single position.
+     */
+    void beginAbsolute(double x, double y, double z, Float yaw, Float pitch, boolean snap,
+            double[][] pathSteps, boolean startImmediately) {
+        if (stepped && positionKnown) {
+            float newYaw = yaw == null ? targetYaw : yaw.floatValue();
+            float newPitch = pitch == null ? targetPitch : pitch.floatValue();
+            if (!uncertain && steps <= 0) {
+                fromX = this.x;
+                fromY = this.y;
+                fromZ = this.z;
+            }
+            tracked.setAbsolute(x, y, z);
+            serverX = tracked.x;
+            serverY = tracked.y;
+            serverZ = tracked.z;
+            applyRotation(yaw, pitch);
+            uncertain = true;
+            // The client measures the jump from where it draws the entity, and teleports interpolate too.
+            if (distanceSq(this.x, this.y, this.z, tracked.x, tracked.y, tracked.z) > SNAP_DISTANCE_SQ) {
+                cancelPath();
+                this.x = targetX = tracked.x;
+                this.y = targetY = tracked.y;
+                this.z = targetZ = tracked.z;
+                targetYaw = newYaw;
+                targetPitch = newPitch;
+                return;
+            }
+            double[][] points = pathSteps != null && pathSteps.length > 0 ? pathSteps
+                    : new double[][] { { tracked.x, tracked.y, tracked.z, -1.0D } };
+            interpolatePath(points, newYaw, newPitch, startImmediately && pathSteps != null);
+            return;
+        }
         if (!uncertain && steps <= 0) {
             fromX = this.x;
             fromY = this.y;
@@ -245,6 +349,10 @@ public final class ClientEntity {
     }
 
     void tick() {
+        if (stepped) {
+            tickPath();
+            return;
+        }
         if (!positionKnown || steps <= 0) {
             return;
         }
@@ -252,6 +360,116 @@ public final class ClientEntity {
         y += (targetY - y) / steps;
         z += (targetZ - z) / steps;
         steps--;
+    }
+
+    /**
+     * Queue a move the way 26.3+ SteppedInterpolationHandler does. Each packet appends its steps
+     * behind whatever is left, then the whole queue is spread over {@link #interpolationTicks} again.
+     * {@code points} null means a rotation-only packet. A point with negative ticks is a plain move.
+     */
+    private void interpolatePath(double[][] points, float yaw, float pitch, boolean startImmediately) {
+        boolean active = remainingTicks > 0.0F;
+        double endX;
+        double endY;
+        double endZ;
+        if (points == null) {
+            endX = active ? targetX : x;
+            endY = active ? targetY : y;
+            endZ = active ? targetZ : z;
+        }
+        else {
+            double[] last = points[points.length - 1];
+            endX = last[0];
+            endY = last[1];
+            endZ = last[2];
+        }
+        boolean sameEnd = endX == targetX && endY == targetY && endZ == targetZ;
+        if (active && sameEnd && yaw == targetYaw && pitch == targetPitch) {
+            return;
+        }
+        if (startImmediately) {
+            cancelPath();
+        }
+        if (sameEnd || points == null || points[0][3] < 0.0D) {
+            path.add(new PathStep(endX, endY, endZ, stepWeight));
+            totalWeight += stepWeight;
+        }
+        else {
+            for (double[] point : points) {
+                float weight = (float) (int) point[3];
+                path.add(new PathStep(point[0], point[1], point[2], weight));
+                totalWeight += weight;
+            }
+        }
+        targetX = endX;
+        targetY = endY;
+        targetZ = endZ;
+        targetYaw = yaw;
+        targetPitch = pitch;
+        remainingTicks = interpolationTicks;
+        steps = interpolationTicks;
+    }
+
+    private void tickPath() {
+        if (!positionKnown || remainingTicks <= 0.0F) {
+            cancelPath();
+            return;
+        }
+        float advance = 1.0F * totalWeight / remainingTicks;
+        totalWeight -= advance;
+        remainingTicks -= 1.0F;
+        boolean more = false;
+        while (!path.isEmpty()) {
+            PathStep step = path.get(0);
+            float weight = step.weight;
+            if (advance < weight) {
+                float a = advance / weight;
+                if (a > 0.0F) {
+                    x += (step.x - x) * a;
+                    y += (step.y - y) * a;
+                    z += (step.z - z) * a;
+                }
+                step.weight -= advance;
+                more = true;
+                break;
+            }
+            advance -= weight;
+            x = step.x;
+            y = step.y;
+            z = step.z;
+            path.remove(0);
+        }
+        if (!more) {
+            cancelPath();
+        }
+        else {
+            steps = Math.max(1, (int) Math.ceil(remainingTicks));
+        }
+    }
+
+    private void cancelPath() {
+        path.clear();
+        remainingTicks = 0.0F;
+        totalWeight = 0.0F;
+        steps = 0;
+    }
+
+    private static final class PathStep {
+        final double x;
+        final double y;
+        final double z;
+        float weight;
+
+        PathStep(double x, double y, double z, float weight) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.weight = weight;
+        }
+
+        PathStep copy() {
+            return new PathStep(x, y, z, weight);
+        }
     }
 
     void rememberServer(double x, double y, double z) {

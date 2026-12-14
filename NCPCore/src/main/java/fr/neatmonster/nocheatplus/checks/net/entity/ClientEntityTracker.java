@@ -27,9 +27,11 @@ import java.util.UUID;
 
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 
 import fr.neatmonster.nocheatplus.checks.net.transaction.TransactionChannel;
+import fr.neatmonster.nocheatplus.compat.bukkit.BridgeEntityType;
 import fr.neatmonster.nocheatplus.compat.versions.ClientVersion;
 import fr.neatmonster.nocheatplus.components.data.IData;
 import fr.neatmonster.nocheatplus.components.data.IDataOnJoin;
@@ -161,6 +163,31 @@ public final class ClientEntityTracker implements IData, IDataOnJoin, IDataOnLea
             }
             sawClientTickEnd = false;
         }
+    }
+
+    /**
+     * 26.3+ living entities use SteppedInterpolationHandler: {interpolation ticks, weight of a plain move}.
+     * Both are the type's update interval, except a player, which spreads its 2-tick steps over 3 ticks.
+     * Null keeps the three-step lerp.
+     */
+    private static int[] steppedInterpolation(Player player, ClientEntity.Kind kind, String typeName) {
+        IPlayerData data = DataManager.getPlayerDataSafe(player);
+        ClientVersion version = data == null ? null : data.getClientVersion();
+        if (version == null || !version.isAtLeast(ClientVersion.V_26_3)) {
+            return null;
+        }
+        // Every mob arrives in the generic spawn packet since 1.20.2, so the kind alone does not say living.
+        final EntityType type = typeName == null ? null : BridgeEntityType.get(typeKey(typeName));
+        if (kind != ClientEntity.Kind.LIVING && kind != ClientEntity.Kind.PLAYER && !BridgeEntityType.isLiving(type)) {
+            return null;
+        }
+        if (kind == ClientEntity.Kind.PLAYER || type == EntityType.PLAYER) {
+            return new int[] { 3, 2 };
+        }
+        if (type != null && (type == BridgeEntityType.ALLAY || type == BridgeEntityType.MANNEQUIN)) {
+            return new int[] { 2, 2 };
+        }
+        return new int[] { 3, 3 };
     }
 
     /** True only for a client that sends its own tick-end. Older clients are stepped by the server tick. */
@@ -348,6 +375,7 @@ public final class ClientEntityTracker implements IData, IDataOnJoin, IDataOnLea
             final int spawnTypeId = sent.typeId;
             final Float spawnYaw = yaw;
             final Float spawnPitch = pitch;
+            final int[] interpolation = steppedInterpolation(player, sent.kind, sent.typeName);
             addTask(createdOn, new Runnable() {
                 @Override
                 public void run() {
@@ -355,6 +383,9 @@ public final class ClientEntityTracker implements IData, IDataOnJoin, IDataOnLea
                         return;
                     }
                     ClientEntity entity = new ClientEntity(id);
+                    if (interpolation != null) {
+                        entity.useSteppedInterpolation(interpolation[0], interpolation[1]);
+                    }
                     entity.spawn(spawnUuid, spawnKind, spawnType, spawnTypeId,
                             spawnX, spawnY, spawnZ, spawnKnown, spawnYaw, spawnPitch, sent.dead, sent.invisible);
                     entities.put(Integer.valueOf(id), entity);
@@ -379,6 +410,12 @@ public final class ClientEntityTracker implements IData, IDataOnJoin, IDataOnLea
     }
 
     public void onRelativeMove(Player player, int id, long dx, long dy, long dz, boolean hasPosition, Float yaw, Float pitch) {
+        onRelativeMove(player, id, dx, dy, dz, hasPosition, yaw, pitch, null, false);
+    }
+
+    /** @param pathSteps 26.3+ stepped delta, each {dx, dy, dz, ticks}; the sum is {@code dx, dy, dz}. */
+    public void onRelativeMove(Player player, int id, long dx, long dy, long dz, boolean hasPosition, Float yaw, Float pitch,
+            long[][] pathSteps, boolean startImmediately) {
         synchronized (lock) {
             ensureReady(player);
             if (isSelf(id)) {
@@ -402,12 +439,19 @@ public final class ClientEntityTracker implements IData, IDataOnJoin, IDataOnLea
                 sent.pitch = pitch.floatValue();
             }
             sent.hung = clockSent;
-            queueRelative(id, dx, dy, dz, hasPosition, yaw, pitch);
+            queueRelative(id, dx, dy, dz, hasPosition, yaw, pitch, pathSteps, startImmediately);
         }
     }
 
     public void onAbsoluteMove(Player player, int id, double x, double y, double z,
             boolean relativeX, boolean relativeY, boolean relativeZ, Float yaw, Float pitch, boolean snap) {
+        onAbsoluteMove(player, id, x, y, z, relativeX, relativeY, relativeZ, yaw, pitch, snap, null, false);
+    }
+
+    /** @param pathSteps 26.3+ position-sync path, each {x, y, z, ticks}, ending at {@code x, y, z}. */
+    public void onAbsoluteMove(Player player, int id, double x, double y, double z,
+            boolean relativeX, boolean relativeY, boolean relativeZ, Float yaw, Float pitch, boolean snap,
+            double[][] pathSteps, boolean startImmediately) {
         synchronized (lock) {
             ensureReady(player);
             if (isSelf(id)) {
@@ -440,7 +484,8 @@ public final class ClientEntityTracker implements IData, IDataOnJoin, IDataOnLea
                 sent.pitch = pitch.floatValue();
             }
             sent.hung = clockSent;
-            queueAbsolute(id, x, y, z, yaw, pitch, snap);
+            queueAbsolute(id, x, y, z, yaw, pitch, snap,
+                    relativeX || relativeY || relativeZ ? null : pathSteps, startImmediately);
         }
     }
 
@@ -868,6 +913,16 @@ public final class ClientEntityTracker implements IData, IDataOnJoin, IDataOnLea
                 || "SNIFFER".equals(key) || "ARMADILLO".equals(key) || "POLAR_BEAR".equals(key);
     }
 
+    /**
+     * 26.3+ sends the move after every entity has ticked, so a mob pushes from where the last tick-end
+     * stepped it to. Older clients push from the point captured before that step.
+     */
+    private static boolean pushesFromSteppedPosition(Player player) {
+        IPlayerData data = player == null ? null : DataManager.getPlayerDataSafe(player);
+        ClientVersion version = data == null ? null : data.getClientVersion();
+        return version != null && version.isAtLeast(ClientVersion.V_26_3);
+    }
+
     /** Boat or shulker feet for this move's sample, else the captured push point, else the drawn position. */
     private static double[] hardAt(ClientEntity entity, PushSample sample) {
         if (sample != null) {
@@ -890,6 +945,7 @@ public final class ClientEntityTracker implements IData, IDataOnJoin, IDataOnLea
      */
     public List<Location> collidingLocations(Player player, double x, double y, double z, double playerWidth, double playerHeight, boolean log) {
         List<PushSpot> spots = new ArrayList<PushSpot>();
+        final boolean stepped = pushesFromSteppedPosition(player);
         int mount;
         synchronized (lock) {
             mount = vehicleId != -1 ? vehicleId : serverVehicleId;
@@ -910,7 +966,8 @@ public final class ClientEntityTracker implements IData, IDataOnJoin, IDataOnLea
                 spot.player = entity.getKind() == ClientEntity.Kind.PLAYER || "PLAYER".equals(typeKey(entity.getTypeName()));
                 spot.boat = isBoat(typeKey(entity.getTypeName()));
                 // A queued sample is the tick this move started on. The live capture is only
-                // that tick when no later tick-end has stepped the tracker yet.
+                // that tick when no later tick-end has stepped the tracker yet. On 26.3+ the
+                // mob already pushed from the stepped position, which is the drawn one.
                 double[] sampled = pushSample == null ? null : pushSample.at.get(Integer.valueOf(entity.getId()));
                 if (pushSample != null && sampled == null) {
                     continue;
@@ -920,7 +977,7 @@ public final class ClientEntityTracker implements IData, IDataOnJoin, IDataOnLea
                     spot.y = sampled[1];
                     spot.z = sampled[2];
                 }
-                else if (entity.hasPushPosition()) {
+                else if (entity.hasPushPosition() && !stepped) {
                     spot.x = entity.getPushX();
                     spot.y = entity.getPushY();
                     spot.z = entity.getPushZ();
@@ -1035,7 +1092,7 @@ public final class ClientEntityTracker implements IData, IDataOnJoin, IDataOnLea
     }
 
     private void queueRelative(final int id, final long dx, final long dy, final long dz, final boolean hasPosition,
-            final Float yaw, final Float pitch) {
+            final Float yaw, final Float pitch, final long[][] pathSteps, final boolean startImmediately) {
         final int token = generation;
         final int hung = clockSent;
         final Runnable task = new Runnable() {
@@ -1055,7 +1112,7 @@ public final class ClientEntityTracker implements IData, IDataOnJoin, IDataOnLea
                     return;
                 }
                 started = true;
-                entity.beginRelative(dx, dy, dz, hasPosition, yaw, pitch);
+                entity.beginRelative(dx, dy, dz, hasPosition, yaw, pitch, pathSteps, startImmediately);
             }
         };
         addTask(hung, task);
@@ -1063,7 +1120,7 @@ public final class ClientEntityTracker implements IData, IDataOnJoin, IDataOnLea
     }
 
     private void queueAbsolute(final int id, final double x, final double y, final double z,
-            final Float yaw, final Float pitch, final boolean snap) {
+            final Float yaw, final Float pitch, final boolean snap, final double[][] pathSteps, final boolean startImmediately) {
         final int token = generation;
         final int hung = clockSent;
         final Runnable task = new Runnable() {
@@ -1083,7 +1140,7 @@ public final class ClientEntityTracker implements IData, IDataOnJoin, IDataOnLea
                     return;
                 }
                 started = true;
-                entity.beginAbsolute(x, y, z, yaw, pitch, snap);
+                entity.beginAbsolute(x, y, z, yaw, pitch, snap, pathSteps, startImmediately);
             }
         };
         addTask(hung, task);

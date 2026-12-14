@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.LivingEntity;
 
 import fr.neatmonster.nocheatplus.utilities.StringUtil;
 
@@ -73,6 +74,14 @@ public class BridgeEntityType {
     public static final EntityType ZOMBIFIED_PIGLIN = getFirstNotNull("pig_zombie", "zombified_piglin");
     public static final EntityType WIND_CHARGE = getFirst("wind_charge");
     public static final EntityType ICE_BALL = getFirst("ice_ball");
+    public static final EntityType ALLAY = getFirst("allay");
+    public static final EntityType MANNEQUIN = getFirst("mannequin");
+
+    /** True for types whose entity class is a {@link LivingEntity}, players included. */
+    public static boolean isLiving(EntityType type) {
+        final Class<?> entityClass = type == null ? null : type.getEntityClass();
+        return entityClass != null && LivingEntity.class.isAssignableFrom(entityClass);
+    }
     
     public static final Map<EntityType, Double> LEGACY_ENTITY_WIDTH = init();
     

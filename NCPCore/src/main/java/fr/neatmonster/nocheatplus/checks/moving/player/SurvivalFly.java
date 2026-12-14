@@ -1901,23 +1901,24 @@ public class SurvivalFly extends Check {
         case SLIME_BOUNCE:
             // Pressing space on a bouncy block overrides the bounce. That case returns from the jump envelope above.
             if (!pData.isShiftKeyPressed() && lastMove.collideY) {
+                final boolean onSlime = from.isOnSlimeBlock();
                 if (yTheoreticalDistance != null) {
                     boolean bounceUp = false;
                     for (int i = 0; i < yTheoreticalDistance.length; i++) {
                         if (yTheoreticalDistance[i] < 0.0) {
                             if (from.isOnBouncyBlock()) {
-                                yTheoreticalDistance[i] = from.isOnSlimeBlock() ? -yTheoreticalDistance[i] : -yTheoreticalDistance[i] * 0.66;
+                                yTheoreticalDistance[i] = PhysicsEnvelope.getBounceSpeed(pData, onSlime, yTheoreticalDistance[i], lastMove.yDistance, data.lastGravity);
                                 bounceUp = true;
                             }
                         }
                     }
                     if (bounceUp) {
-                        thisMove.motionYAtStepOn = from.isOnSlimeBlock() ? -thisMove.motionYAtStepOn : -thisMove.motionYAtStepOn * 0.66;
+                        thisMove.motionYAtStepOn = PhysicsEnvelope.getBounceSpeed(pData, onSlime, thisMove.motionYAtStepOn, lastMove.yDistance, data.lastGravity);
                         tags.add("bounceup");
                     }
                 } else if (thisMove.yAllowedDistance < 0.0 && from.isOnBouncyBlock()) {
-                    thisMove.motionYAtStepOn = from.isOnSlimeBlock() ? -thisMove.motionYAtStepOn : -thisMove.motionYAtStepOn * 0.66;
-                    thisMove.yAllowedDistance = from.isOnSlimeBlock() ? -thisMove.yAllowedDistance : -thisMove.yAllowedDistance * 0.66;
+                    thisMove.motionYAtStepOn = PhysicsEnvelope.getBounceSpeed(pData, onSlime, thisMove.motionYAtStepOn, lastMove.yDistance, data.lastGravity);
+                    thisMove.yAllowedDistance = PhysicsEnvelope.getBounceSpeed(pData, onSlime, thisMove.yAllowedDistance, lastMove.yDistance, data.lastGravity);
                     tags.add("bounceup");
                 }
             }
@@ -2015,7 +2016,9 @@ public class SurvivalFly extends Check {
             }
             break;
         case LIQUID_EXIT:
-            if (lastMove.from.inWater && lastMove.collidesHorizontally) {
+            if (lastMove.from.inWater && lastMove.collidesHorizontally
+                && schedule.allowsLiquidExit(!BridgeMisc.isSpaceBarImpulseKnown(player) || data.input.isSpaceBarPressed() || data.input.wasSpaceBarPressed(), 
+                                             Bridge1_13.isSwimming(player))) {
                 if (yTheoreticalDistance != null) {
                     for (int i = 0; i < yTheoreticalDistance.length; i++) {
                         if (from.isUnobstructed(yTheoreticalDistance[i])) yTheoreticalDistance[i] = 0.3;

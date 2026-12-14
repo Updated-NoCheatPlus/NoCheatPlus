@@ -552,13 +552,6 @@ public abstract class ConfPaths {
     public static final String  INVENTORY_INSTANTBOW_IMPROBABLE_WEIGHT   = INVENTORY_INSTANTBOW_IMPROBABLE + "weight";
     public static final String  INVENTORY_INSTANTBOW_ACTIONS             = INVENTORY_INSTANTBOW + "actions";
 
-    private static final String INVENTORY_OPEN                           = INVENTORY + "open.";
-    public static final String INVENTORY_OPEN_CHECK                     = INVENTORY_OPEN + SUB_ACTIVE;
-    public static final String INVENTORY_OPEN_CLOSE                     = INVENTORY_OPEN + "close";
-    public static final String INVENTORY_OPEN_CLOSE_ON_MOVE             = INVENTORY_OPEN + "close-on-move";
-    public static final String INVENTORY_OPEN_DISABLE_CREATIVE           = INVENTORY_OPEN + "disable-creative";
-    public static final String INVENTORY_OPEN_IMPROBABLE_WEIGHT          = INVENTORY_OPEN + "improbable-weight";
-
     // Inventory hot-fix.
     private static final String INVENTORY_HOTFIX                            = INVENTORY + "hotfix.";
     private static final String INVENTORY_HOTFIX_DUPE                       = INVENTORY_HOTFIX + "duplication.";
@@ -796,8 +789,6 @@ public abstract class ConfPaths {
     public static  final String PROTECT_PLUGINS_HIDE_MSG_NOPERMISSION    = "protection.plugins.hide.messages.no-permission";
     @Moved(newPath = PROTECT_COMMANDS_CONSOLEONLY_ACTIVE)
     public static final String  MISCELLANEOUS_OPINCONSOLEONLY            = "miscellaneous.opinconsoleonly";
-    @Moved(newPath = INVENTORY_OPEN_CHECK)
-    public static final String  INVENTORY_ENSURECLOSE                    = "checks.inventory.ensureclose";
     @Moved(newPath = LOGGING_EXTENDED_STATUS)
     public static final String LOGGING_DEBUG                             = "logging.debug";
     @Moved(newPath = MOVING_CREATIVEFLY_MODEL + "creative." + SUB_HORIZONTALSPEED)

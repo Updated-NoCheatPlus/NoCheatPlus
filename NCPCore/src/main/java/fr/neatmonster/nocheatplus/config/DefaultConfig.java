@@ -396,12 +396,6 @@ public class DefaultConfig extends ConfigFile {
         set(ConfPaths.INVENTORY_GUTENBERG_CHECK, "default", 154);
         set(ConfPaths.INVENTORY_GUTENBERG_PAGELIMIT, 50, 154);
         set(ConfPaths.INVENTORY_GUTENBERG_ACTIONS, "cancel log:gutenberg:0:10:if cmdc:kickinvaliddata:0:5", 154);
-        // Open
-        set(ConfPaths.INVENTORY_OPEN_CHECK, "default", 154);
-        set(ConfPaths.INVENTORY_OPEN_CLOSE, true, 154);
-        set(ConfPaths.INVENTORY_OPEN_CLOSE_ON_MOVE, true, 154);
-        set(ConfPaths.INVENTORY_OPEN_DISABLE_CREATIVE, true, 154);
-        set(ConfPaths.INVENTORY_OPEN_IMPROBABLE_WEIGHT, 1, 154);
         // Hotfix 1.9+
         set(ConfPaths.INVENTORY_HOTFIX_DUPE_FALLINGBLOCKENDPORTAL, true, 154);
 

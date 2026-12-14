@@ -66,6 +66,9 @@ public final class EntityPacketReader {
         public long dz;
         public Float yaw;
         public Float pitch;
+        /** 26.3+ stepped delta, each {dx, dy, dz, ticks}. Null for a plain delta. */
+        public long[][] steps;
+        public boolean startImmediately;
     }
 
     public static final class Absolute {
@@ -80,6 +83,9 @@ public final class EntityPacketReader {
         public boolean relativeZ;
         public Float yaw;
         public Float pitch;
+        /** 26.3+ stepped position path, each {x, y, z, ticks}. Null for a single position. */
+        public double[][] steps;
+        public boolean startImmediately;
     }
 
     public static final class Mount {
@@ -117,7 +123,7 @@ public final class EntityPacketReader {
         Relative relative = new Relative();
         relative.id = id.intValue();
         if (hasPosition) {
-            long[] delta = readDelta(packet);
+            long[] delta = readDelta(packet, relative);
             if (delta != null) {
                 relative.hasPosition = true;
                 relative.dx = delta[0];
@@ -201,6 +207,34 @@ public final class EntityPacketReader {
             absolute.pitch = Float.valueOf(rotation[1]);
         }
         markRelativeAxes(handle, absolute);
+        fillSteppedPath(holder, absolute);
+    }
+
+    /** 26.3+ position sync can carry a PositionPath.Stepped: absolute positions with tick weights. */
+    private static void fillSteppedPath(Object holder, Absolute absolute) {
+        if (holder == null || !holder.getClass().getName().endsWith("PositionPath$Stepped")) {
+            return;
+        }
+        try {
+            Object raw = holder.getClass().getMethod("steps").invoke(holder);
+            if (!(raw instanceof List) || ((List<?>) raw).isEmpty()) {
+                return;
+            }
+            List<?> list = (List<?>) raw;
+            double[][] steps = new double[list.size()][];
+            for (int index = 0; index < list.size(); index++) {
+                Object entry = list.get(index);
+                double[] xyz = firstVector(entry);
+                Integer ticks = firstInt(entry);
+                if (xyz == null || ticks == null) {
+                    return;
+                }
+                steps[index] = new double[] { xyz[0], xyz[1], xyz[2], ticks.intValue() };
+            }
+            absolute.steps = steps;
+            absolute.startImmediately = Boolean.TRUE.equals(holder.getClass().getMethod("startImmediately").invoke(holder));
+        }
+        catch (Throwable ignored) {}
     }
 
     private static void noteUnreadAbsolute(PacketContainer packet) {
@@ -641,9 +675,9 @@ public final class EntityPacketReader {
         return null;
     }
 
-    private static long[] readDelta(PacketContainer packet) {
+    private static long[] readDelta(PacketContainer packet, Relative relative) {
         if (AT_LEAST_26_3) {
-            long[] modern = ModernDelta.read(packet);
+            long[] modern = ModernDelta.read(packet, relative);
             if (modern != null) {
                 return modern;
             }
@@ -670,7 +704,7 @@ public final class EntityPacketReader {
         }
         catch (Throwable ignored) {}
         if (!AT_LEAST_26_3) {
-            return ModernDelta.read(packet);
+            return ModernDelta.read(packet, relative);
         }
         return null;
     }
@@ -786,6 +820,14 @@ public final class EntityPacketReader {
         }
     }
 
+    private static Integer firstInt(Object value) {
+        if (value == null) {
+            return null;
+        }
+        StructureModifier<Integer> ints = new StructureModifier<Integer>(value.getClass()).withTarget(value).withType(int.class);
+        return ints.readSafely(0);
+    }
+
     private static Byte asByte(Object value) {
         return value instanceof Byte ? (Byte) value : null;
     }
@@ -818,7 +860,8 @@ public final class EntityPacketReader {
             STEPS = steps;
         }
 
-        static long[] read(PacketContainer packet) {
+        /** Summed delta. A stepped delta also leaves its steps and start flag on {@code relative}. */
+        static long[] read(PacketContainer packet, Relative relative) {
             if (DELTA == null) {
                 return null;
             }
@@ -834,18 +877,29 @@ public final class EntityPacketReader {
                     long dx = 0L;
                     long dy = 0L;
                     long dz = 0L;
+                    long[][] steps = new long[0][];
                     Object raw = STEPS.invoke(delta);
                     if (raw instanceof List) {
                         List<?> list = (List<?>) raw;
+                        steps = new long[list.size()][];
                         for (int index = 0; index < list.size(); index++) {
-                            long[] step = axes(list.get(index));
-                            if (step == null) {
+                            Object entry = list.get(index);
+                            long[] step = axes(entry);
+                            Integer ticks = firstInt(entry);
+                            if (step == null || ticks == null) {
                                 return null;
                             }
                             dx += step[0];
                             dy += step[1];
                             dz += step[2];
+                            steps[index] = new long[] { step[0], step[1], step[2], ticks.longValue() };
                         }
+                    }
+                    if (relative != null) {
+                        relative.steps = steps;
+                        StructureModifier<Boolean> flags = new StructureModifier<Boolean>(delta.getClass()).withTarget(delta).withType(boolean.class);
+                        Boolean start = flags.readSafely(0);
+                        relative.startImmediately = start != null && start.booleanValue();
                     }
                     return new long[] { dx, dy, dz };
                 }

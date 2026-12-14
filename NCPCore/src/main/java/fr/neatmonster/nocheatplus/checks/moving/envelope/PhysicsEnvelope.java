@@ -26,6 +26,35 @@ import fr.neatmonster.nocheatplus.utilities.moving.Magic;
 public class PhysicsEnvelope {
     
     private static final IGenericInstanceHandle<IAttributeAccess> attributeAccess = NCPAPIProvider.getNoCheatPlusAPI().getGenericInstanceHandle(IAttributeAccess.class);
+
+    /**
+     * Vertical speed after landing on a bouncy block (slime, bed, shelf mushroom).
+     * <p>
+     * Before 26.2, slime reverses Y and other bouncy blocks keep 66% of it.
+     * From 26.2, {@code Entity.restituteMovementAfterCollisions} only bounces when falling faster than gravity,
+     * then adds back the gravity and drag of the part of the tick spent before the hit.
+     * Slime restitution is 1.0, beds and shelf mushrooms 0.75.
+     *
+     * @param pData
+     * @param onSlime Landed on slime rather than another bouncy block.
+     * @param y Vertical speed going into the collision, before collision clipped it
+     *          ({@code currentMovement.y}; the landing move's {@code yDistanceBeforeCollide}).
+     * @param yCollided Vertical distance actually moved before the hit
+     *          ({@code movement.y}; the landing move's {@code yDistance}).
+     * @param gravity Effective gravity of that tick.
+     * @return The new vertical speed; 0.0 if a 26.2+ client lands too slowly to bounce.
+     */
+    public static double getBounceSpeed(IPlayerData pData, boolean onSlime, double y, double yCollided, double gravity) {
+        if (pData.getClientVersion().isLowerThan(ClientVersion.V_26_2)) {
+            return onSlime ? -y : -y * 0.66;
+        }
+        if (-y <= gravity) {
+            return 0.0;
+        }
+        final double restitution = onSlime ? 1.0 : 0.75;
+        final double portion = MathUtil.clamp(yCollided / y, 0.0, 1.0);
+        return (portion * gravity - y) * MathUtil.lerp(portion, 1.0, Magic.FRICTION_MEDIUM_AIR) * restitution;
+    }
     
     /**
      * Check if the allowed speed set in thisMove should be canceled due to it being lower than the negligible speed threshold. <br>

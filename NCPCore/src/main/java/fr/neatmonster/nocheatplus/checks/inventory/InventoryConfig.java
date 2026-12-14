@@ -60,11 +60,6 @@ public class InventoryConfig extends ACheckConfig {
     public final float instantBowImprobableWeight;
     public final ActionList instantBowActions;
 
-    public final boolean openClose;
-    public final boolean openCancelOnMove;
-    public final float openImprobableWeight;
-    public final boolean openDisableCreative;
-
 
     // Hot fixes.
     public final boolean hotFixFallingBlockEndPortalActive;
@@ -114,11 +109,6 @@ public class InventoryConfig extends ACheckConfig {
         instantBowImprobableFeedOnly = data.getBoolean(ConfPaths.INVENTORY_INSTANTBOW_IMPROBABLE_FEEDONLY);
         instantBowImprobableWeight = (float) data.getDouble(ConfPaths.INVENTORY_INSTANTBOW_IMPROBABLE_WEIGHT);
         instantBowActions = data.getOptimizedActionList(ConfPaths.INVENTORY_INSTANTBOW_ACTIONS, Permissions.INVENTORY_INSTANTBOW);
-
-        openClose = data.getBoolean(ConfPaths.INVENTORY_OPEN_CLOSE);
-        openCancelOnMove = data.getBoolean(ConfPaths.INVENTORY_OPEN_CLOSE_ON_MOVE);
-        openDisableCreative = data.getBoolean(ConfPaths.INVENTORY_OPEN_DISABLE_CREATIVE);
-        openImprobableWeight = (float) data.getDouble(ConfPaths.INVENTORY_OPEN_IMPROBABLE_WEIGHT);
 
         hotFixFallingBlockEndPortalActive = data.getBoolean(ConfPaths.INVENTORY_HOTFIX_DUPE_FALLINGBLOCKENDPORTAL);
     }
