@@ -14,18 +14,23 @@
  */
 package fr.neatmonster.nocheatplus.checks.net.model;
 
+import java.util.Collections;
+import java.util.List;
+
 import org.bukkit.Location;
 
 public class DataPacketFlying extends DataLocation {
 
     public static final class SprintStart {
         public final long sequence;
+        public final boolean shiftReleased;
         private final DataLocation anchor;
         private volatile boolean validated;
 
-        public SprintStart(final DataPacketFlying packet, final long currentSequence) {
+        public SprintStart(final DataPacketFlying packet, final long currentSequence, final boolean shiftReleased) {
             sequence = packet == null ? currentSequence : packet.getSequence();
             anchor = packet == null ? null : new DataLocation(packet.getX(), packet.getY(), packet.getZ(), 0, 0);
+            this.shiftReleased = shiftReleased;
         }
 
         public boolean hasPositionAnchor() {
@@ -44,10 +49,27 @@ public class DataPacketFlying extends DataLocation {
     private SprintStart sprintStart;
     private boolean sprinting;
     private DataPacketInput input;
+    private Boolean previousTickShift;
+    private boolean countedForMorePackets;
     private double jumpAmplifier = Double.NaN;
 
-    public void setJumpAmplifier(final double amplifier) {
+    private List<Double> jumpAmplifierCandidates = Collections.emptyList();
+
+    public boolean markCountedForMorePackets() {
+        if (countedForMorePackets) {
+            return false;
+        }
+        countedForMorePackets = true;
+        return true;
+    }
+
+    public void setJumpAmplifier(final double amplifier, final List<Double> candidates) {
         jumpAmplifier = amplifier;
+        jumpAmplifierCandidates = candidates;
+    }
+
+    public List<Double> getJumpAmplifierCandidates() {
+        return jumpAmplifierCandidates;
     }
 
     /** Effect level, zero for no effect or NaN if unknown. */
@@ -61,6 +83,14 @@ public class DataPacketFlying extends DataLocation {
 
     public DataPacketInput getInput() {
         return input;
+    }
+
+    public Boolean getPreviousTickShift() {
+        return previousTickShift;
+    }
+
+    public void setPreviousTickShift(final Boolean previousTickShift) {
+        this.previousTickShift = previousTickShift;
     }
 
     public void setSprintState(final SprintStart start, final boolean sprinting) {

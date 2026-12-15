@@ -64,9 +64,9 @@ public class MorePackets extends Check {
      */
     public Location check(final Player player, final PlayerLocation from, final PlayerLocation to, 
             final boolean allowSetSetBack, final MovingData data, final MovingConfig cc,
-            final IPlayerData pData) {
-        // Take time once, first:
-        final long time = System.currentTimeMillis();
+            final IPlayerData pData, final long packetTime) {
+        // A fallback event can already have opened a newer bucket.
+        final long time = Math.max(packetTime, data.morePacketsFreq.lastAccess());
         final boolean debug = pData.isDebugActive(type);
 
         //    	if (from.isSamePos(to)) {

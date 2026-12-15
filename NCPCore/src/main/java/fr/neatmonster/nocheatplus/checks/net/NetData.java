@@ -14,7 +14,12 @@
  */
 package fr.neatmonster.nocheatplus.checks.net;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedList;
+import java.util.List;
+import java.util.NavigableMap;
+import java.util.TreeMap;
 import java.util.Iterator;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
@@ -210,8 +215,11 @@ public class NetData extends ACheckData {
     private final LinkedList<DataPacketFlying> flyingQueue = new LinkedList<DataPacketFlying>();
     /** Latest client input, guarded by the flying queue lock. */
     private DataPacketInput latestInput;
+    private DataPacketInput lastTickInput;
     /** Client-confirmed Jump Boost level, guarded by the flying queue lock. */
     private double jumpAmplifier = Double.NaN;
+    private final NavigableMap<Integer, Double> pendingJumpAmplifiers = new TreeMap<>();
+    private List<Double> jumpAmplifierCandidates = Collections.emptyList();
     private final int flyingQueueMaxSize = 60; // Reduce eviction under lag spikes / main-thread stalls.
     /** The maximum of so far already returned sequence values, altered under lock. */
     private long maxSequence = 0;
@@ -239,7 +247,7 @@ public class NetData extends ACheckData {
         resetMovingTeleportDiagnostics();
         teleportQueue.clear();
         confirmJumpAmplifier(Double.NaN);
-        clearFlyingQueue();
+        clearFlyingQueue(true);
         clearKeepAliveTracking();
     }
 
@@ -247,7 +255,7 @@ public class NetData extends ACheckData {
         resetMovingTeleportDiagnostics();
         teleportQueue.clear();
         confirmJumpAmplifier(Double.NaN);
-        clearFlyingQueue();
+        clearFlyingQueue(true);
         clearKeepAliveTracking();
     }
 
@@ -1023,7 +1031,8 @@ public class NetData extends ACheckData {
         lock.lock();
         packetData.setSprintState(sprintStart, !hasSprintCommand && initialSprinting);
         packetData.setInput(latestInput);
-        packetData.setJumpAmplifier(jumpAmplifier);
+        packetData.setPreviousTickShift(lastTickInput == null ? null : lastTickInput.shift);
+        packetData.setJumpAmplifier(jumpAmplifier, jumpAmplifierCandidates);
         packetData.setSequence(++maxSequence);
         flyingQueue.addFirst(packetData);
         if (flyingQueue.size() > flyingQueueMaxSize) {
@@ -1045,14 +1054,57 @@ public class NetData extends ACheckData {
         }
     }
 
-    public void confirmJumpAmplifier(final double amplifier) {
+    public void finishInputTick() {
         lock.lock();
         try {
-            jumpAmplifier = amplifier;
+            lastTickInput = latestInput;
         }
         finally {
             lock.unlock();
         }
+    }
+
+    public void confirmJumpAmplifier(final double amplifier) {
+        lock.lock();
+        try {
+            jumpAmplifier = amplifier;
+            pendingJumpAmplifiers.clear();
+            jumpAmplifierCandidates = Collections.emptyList();
+        }
+        finally {
+            lock.unlock();
+        }
+    }
+
+    public void queueJumpAmplifier(final int sequence, final double amplifier) {
+        lock.lock();
+        try {
+            pendingJumpAmplifiers.put(sequence, amplifier);
+            updateJumpAmplifierCandidates();
+        }
+        finally {
+            lock.unlock();
+        }
+    }
+
+    public void acknowledgeJumpAmplifier(final int sequence) {
+        lock.lock();
+        try {
+            final Double amplifier = pendingJumpAmplifiers.get(sequence);
+            if (amplifier != null) {
+                jumpAmplifier = amplifier;
+                pendingJumpAmplifiers.headMap(sequence, true).clear();
+                updateJumpAmplifierCandidates();
+            }
+        }
+        finally {
+            lock.unlock();
+        }
+    }
+
+    private void updateJumpAmplifierCandidates() {
+        jumpAmplifierCandidates = pendingJumpAmplifiers.isEmpty() ? Collections.emptyList()
+                : Collections.unmodifiableList(new ArrayList<>(pendingJumpAmplifiers.values()));
     }
 
     public void recordSprintCommand(final boolean starting) {
@@ -1078,7 +1130,10 @@ public class NetData extends ACheckData {
                     break;
                 }
             }
-            sprintStart = new DataPacketFlying.SprintStart(anchor, maxSequence);
+            // Shift can be released in the same tick that sends START_SPRINTING.
+            final boolean shiftReleased = (latestInput != null && !latestInput.shift)
+                    || (lastTickInput != null && !lastTickInput.shift);
+            sprintStart = new DataPacketFlying.SprintStart(anchor, maxSequence, shiftReleased);
             pendingSprintStarts.addLast(sprintStart);
         }
         finally {
@@ -1110,6 +1165,17 @@ public class NetData extends ACheckData {
     private boolean matchesSprintAnchor(final DataPacketFlying.SprintStart start, final Location position) {
         // Paper can still expose the previous position after a move event.
         return start.matches(position) || start.sequence == acceptedSprintAnchorSequence;
+    }
+
+    public boolean hasSprintStartWithShiftReleased(final Location position) {
+        lock.lock();
+        try {
+            final DataPacketFlying.SprintStart start = pendingSprintStarts.peekFirst();
+            return start != null && start.shiftReleased && matchesSprintAnchor(start, position);
+        }
+        finally {
+            lock.unlock();
+        }
     }
 
     public void confirmSprintStart(final Location position, final boolean allowed) {
@@ -1144,9 +1210,13 @@ public class NetData extends ACheckData {
     }
 
     /**
-     * Clear the flying/input packet queue (under lock).
+     * Clear movement history without discarding the client's held keys.
      */
     public void clearFlyingQueue() {
+        clearFlyingQueue(false);
+    }
+
+    private void clearFlyingQueue(final boolean resetInput) {
         lock.lock();
         flyingQueue.clear();
         pendingSprintStarts.clear();
@@ -1156,7 +1226,10 @@ public class NetData extends ACheckData {
         acceptedSprintAnchorSequence = 0;
         maxSequence = 0;
         lastMatchedMoveToSequence = 0;
-        latestInput = null;
+        if (resetInput) {
+            latestInput = null;
+            lastTickInput = null;
+        }
         lock.unlock();
     }
 

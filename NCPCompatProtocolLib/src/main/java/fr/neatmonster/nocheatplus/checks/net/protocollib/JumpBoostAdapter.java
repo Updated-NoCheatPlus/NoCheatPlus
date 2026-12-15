@@ -77,7 +77,8 @@ public class JumpBoostAdapter extends BaseAdapter {
             public void onPostEvent(final PacketEvent sent) {
                 final int sequence = channel.send(player);
                 if (sequence > 0) {
-                    channel.addTask(sequence, () -> data.confirmJumpAmplifier(amplifier));
+                    data.queueJumpAmplifier(sequence, amplifier);
+                    channel.addTask(sequence, () -> data.acknowledgeJumpAmplifier(sequence));
                 }
                 else {
                     data.confirmJumpAmplifier(Double.NaN);

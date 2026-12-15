@@ -977,7 +977,7 @@ public class SurvivalFly extends Check {
             input.operationToInt(0.98f, 0.98f, 1);
             // From KeyboardInput.java and LocalPlayer.java (MC-Reborn tool)
             // Sneaking and item-use aren't directly applied to the player's motion. The game reduces the force of the input instead.
-            if (pData.isInCrouchingPose()) {
+            if (usesCrouchingInput(player, pData, thisMove, from)) {
                 // Note that this is determined by player poses, not shift key presses.
                 input.operationToInt(attributeAccess.getHandle().getPlayerSneakingFactor(player), attributeAccess.getHandle().getPlayerSneakingFactor(player), 1);
                 tags.add("crouching");
@@ -1023,7 +1023,7 @@ public class SurvivalFly extends Check {
           A move is considered to be predictable if there aren't any particular client-side issues/limitations that prevent it.
          */
         boolean isPredictable = true;
-        final boolean isSneakingOnEdge = !player.isFlying() && pData.isShiftKeyPressed() && from.isAboveGround() && thisMove.yDistanceBeforeCollide <= 0.0;
+        final boolean isSneakingOnEdge = !player.isFlying() && isShiftPressed(pData, thisMove) && from.isAboveGround() && thisMove.yDistanceBeforeCollide <= 0.0;
         // Initialize or correct the initial horizontal momentum; at an edge use stored internal momentum while still shift-sneaking.
         if (lastMove.toIsValid) {
             if (isSneakingOnEdge && lastMove.isSneakingOnEdge) {
@@ -1584,7 +1584,7 @@ public class SurvivalFly extends Check {
         final double seedX = xMotionBeforeEdge[hiddenSeed];
         final double seedZ = zMotionBeforeEdge[hiddenSeed];
         final double[] result = HiddenMotionReconstructor.findBestHiddenTickExplanation(sinYaw, cosYaw, movementSpeed, theorInputs[hiddenSeed],
-                                                                                        seedX, seedZ, data, pData, from, pData.isInCrouchingPose(),
+                                                                                        seedX, seedZ, data, pData, from, usesCrouchingInput(player, pData, thisMove, from),
                                                                                         attributeAccess.getHandle().getPlayerSneakingFactor(player), 
                                                                                         BridgeMisc.isSlowedDownByUsingAnItem(player), onGround,
                                                                                         xTheoreticalDistance[hiddenSeed], zTheoreticalDistance[hiddenSeed], 
@@ -2049,7 +2049,7 @@ public class SurvivalFly extends Check {
             }
             break;
         case DESCEND_IN_WATER:
-            if (from.isInWater() && pData.isShiftKeyPressed()) {
+            if (from.isInWater() && isShiftPressed(pData, thisMove)) {
                 configYAllowedDistance(thisMove, yTheoreticalDistance, Magic.LIQUID_SPEED_GAIN, Operation.SUBTRACT);
             }
             break;
@@ -2198,6 +2198,50 @@ public class SurvivalFly extends Check {
         data.nextStuckInBlockVertical = data.lastStuckInBlockVertical;
     }
 
+    private static boolean isShiftPressed(final IPlayerData pData, final PlayerMoveData move) {
+        return move.packetShift == null ? pData.isShiftKeyPressed() : move.packetShift;
+    }
+
+    private static boolean usesCrouchingInput(final Player player, final IPlayerData pData,
+                                               final PlayerMoveData move, final PlayerLocation from) {
+        if (move.previousTickShift == null || pData.getClientVersion() != ClientVersion.V_26_4
+                || player.isFlying() || Bridge1_13.isSwimming(player) || BridgeMisc.isVisuallyCrawling(player)
+                || from.seekCollisionAbove(0.3, false)) {
+            return pData.isInCrouchingPose();
+        }
+        // LocalPlayer updates its crouching pose before KeyboardInput reads this tick's keys.
+        return move.previousTickShift;
+    }
+
+    private boolean matchesGroundJump(final PlayerLocation from, final PlayerLocation to, final Player player,
+                                      final boolean fromOnGround, final boolean toOnGround,
+                                      final PlayerMoveData move, final MovingData data) {
+        if (PhysicsEnvelope.isJumpMotion(from, to, player, fromOnGround, toOnGround, true)) {
+            return true;
+        }
+        if (!fromOnGround || toOnGround || move.yDistance <= 0.0 || !data.input.isSpaceBarPressed()
+                || move.jumpAmplifierCandidates.isEmpty()) {
+            return false;
+        }
+        // The effect can reach the client before its pong reaches us. Check the advertised
+        // levels against the same lift-off and collision rules as the confirmed level.
+        final double confirmed = data.jumpAmplifier;
+        final boolean headObstructed = move.headObstructed;
+        for (final double candidate : move.jumpAmplifierCandidates) {
+            if (Double.isNaN(candidate) || candidate == confirmed) {
+                continue;
+            }
+            data.jumpAmplifier = candidate;
+            if (PhysicsEnvelope.isJumpMotion(from, to, player, true, false, true)) {
+                move.jumpAmplifier = candidate;
+                return true;
+            }
+        }
+        data.jumpAmplifier = confirmed;
+        move.headObstructed = headObstructed;
+        return false;
+    }
+
     /** Ground jump. Through 1.21.1 this replaces y delta. From 1.21.2 it keeps the higher of jump power and current Y. */
     private void applyGroundJump(final MotionSchedule schedule, final PlayerMoveData thisMove, final double[] yTheoreticalDistance, final Player player, final MovingData data) {
         final double jump = data.liftOffEnvelope.getJumpGain(data.jumpAmplifier) * attributeAccess.getHandle().getJumpGainMultiplier(player);
@@ -2296,7 +2340,7 @@ public class SurvivalFly extends Check {
                 thisMove.yDistanceBeforeCollide -= data.lastGravity;
                 thisMove.yDistanceBeforeCollide *= data.lastFrictionVertical;
             }
-            if (from.isInWater() && pData.isShiftKeyPressed()) {
+            if (from.isInWater() && isShiftPressed(pData, thisMove)) {
                 thisMove.yDistanceBeforeCollide -= Magic.LIQUID_SPEED_GAIN;
             }
             // Absolutely collided
@@ -2305,7 +2349,7 @@ public class SurvivalFly extends Check {
             tags.add("onground_env");
             return new double[]{thisMove.yAllowedDistance, yDistanceAboveLimit};
         }
-        if (PhysicsEnvelope.isJumpMotion(from, to, player, fromOnGround, toOnGround, true)) {
+        if (matchesGroundJump(from, to, player, fromOnGround, toOnGround, thisMove, data)) {
             // After stepping, jumping comes second.
             // Players can jump anywhere through air, so this must be checked before the actual prediction.
             thisMove.yAllowedDistance = thisMove.yDistanceBeforeCollide = thisMove.yDistance;
@@ -2523,6 +2567,32 @@ public class SurvivalFly extends Check {
                                        final MovingData data, final MovingConfig cc, final IPlayerData pData, final int tick,
                                        boolean useBlockChangeTracker, final boolean fromOnGround, final boolean toOnGround,
                                        final boolean isNormalOrPacketSplitMove) {
+        final boolean serverSprinting = player.isSprinting();
+        if (pData.getClientVersion() == ClientVersion.V_26_4 && thisMove.multiMoveCount == 0
+                && thisMove.packetShift != null && isNormalOrPacketSplitMove
+                && !thisMove.sprinting && (serverSprinting || lastMove.toIsValid && lastMove.sprinting)
+                && player.getFoodLevel() > 5 && data.input.getForwardDir() != ForwardDirection.BACKWARD
+                && fromOnGround == toOnGround && !from.isInLiquid()
+                && thisMove.hasClientFromOnGround && thisMove.clientFromOnGround == fromOnGround
+                && !thisMove.collidesHorizontally && !Bridge1_9.isGliding(player)) {
+            // A sprint transition can straddle the movement and Bukkit state updates.
+            thisMove.sprinting = true;
+            final double[] sprint = prepareSpeedEstimation(from, to, pData, player, data, thisMove, lastMove,
+                    fromOnGround, toOnGround, debug, true, false, false);
+            if (MathUtil.isOffsetWithinPredictionEpsilon(thisMove.xDistance, thisMove.xAllowedDistance)
+                    && MathUtil.isOffsetWithinPredictionEpsilon(thisMove.zDistance, thisMove.zAllowedDistance)) {
+                tags.remove("hdistrel");
+                // A previous move can explain one transition, but must not keep sprint active.
+                thisMove.sprinting = serverSprinting;
+                tags.add("sprint_sync");
+                return sprint;
+            }
+            thisMove.sprinting = false;
+            final double[] regular = prepareSpeedEstimation(from, to, pData, player, data, thisMove, lastMove,
+                    fromOnGround, toOnGround, debug, true, false, false);
+            hAllowedDistance = regular[0];
+            hDistanceAboveLimit = regular[1];
+        }
         /*
          * 0: If we got a speed violation and the player is using an item, assume it to be a "noslowdown" violation.
          */

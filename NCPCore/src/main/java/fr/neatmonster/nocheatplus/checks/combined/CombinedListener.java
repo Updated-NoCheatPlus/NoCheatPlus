@@ -534,7 +534,7 @@ public class CombinedListener extends CheckListener implements JoinLeaveListener
         // TODO: This stuff might need to be latency compensated.
         // TODO: Wall collision
         // TODO: Attack slow-down
-        if (pData.isInCrouchingPose()) {
+        if (pData.isInCrouchingPose() && !canStandAfterReleasingShift(event.getPlayer(), pData)) {
             // ...In 1.14 and lower, players cannot sprint and sneak at the same time.
             // On 1.14 and higher, players can sneak while sprinting if they were sprinting beforehand.
             // NOTE: THE BUG ABOVE WAS FIXED WITH THE "WINTER DROP" (around 1.21.3).
@@ -565,6 +565,25 @@ public class CombinedListener extends CheckListener implements JoinLeaveListener
         }
         // Otherwise, legit.
         return true;
+    }
+
+    private boolean canStandAfterReleasingShift(final Player player, final IPlayerData pData) {
+        if (pData.getClientVersion() != ClientVersion.V_26_4) {
+            return false;
+        }
+        final PlayerMoveInfo info = aux.usePlayerMoveInfo();
+        try {
+            final Location location = player.getLocation(info.useLoc);
+            if (!pData.getGenericInstance(NetData.class).hasSprintStartWithShiftReleased(location)) {
+                return false;
+            }
+            info.set(player, location, null, 0.0001);
+            // Bukkit can still expose the previous crouching pose when it handles START_SPRINTING.
+            return !info.from.seekCollisionAbove(0.3, false);
+        }
+        finally {
+            aux.returnPlayerMoveInfo(info);
+        }
     }
     
     /** Cancelled events can still affect movement speed, since the mechanic we're checking is client-sided, so don't skip this listener */

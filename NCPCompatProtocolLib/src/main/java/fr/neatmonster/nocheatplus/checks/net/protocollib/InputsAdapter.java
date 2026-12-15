@@ -40,9 +40,24 @@ import fr.neatmonster.nocheatplus.players.IPlayerData;
 public class InputsAdapter extends BaseAdapter {
     
     private static AutoWrapper<DataPacketInput> INPUT_WRAPPER; 
+
+    private static final PacketType TICK_END = findTickEnd();
+
+    private static PacketType findTickEnd() {
+        try {
+            final PacketType type = PacketType.Play.Client.CLIENT_TICK_END;
+            return type.isSupported() ? type : null;
+        }
+        catch (LinkageError unavailable) {
+            return null;
+        }
+    }
     
     private static PacketType[] initPacketTypes() {
         final List<PacketType> types = new LinkedList<PacketType>(Arrays.asList(PacketType.Play.Client.STEER_VEHICLE));
+        if (TICK_END != null) {
+            types.add(TICK_END);
+        }
         return types.toArray(new PacketType[types.size()]);
     }
     
@@ -74,6 +89,10 @@ public class InputsAdapter extends BaseAdapter {
         final PacketContainer packet = event.getPacket();
         final IPlayerData pData = DataManager.getPlayerData(player);
         final NetData data = pData.getGenericInstance(NetData.class);
+        if (event.getPacketType() == TICK_END) {
+            data.finishInputTick();
+            return;
+        }
         // Instead of a primitive, we're being handed the full Input object from Mojang’s code. 
         StructureModifier<Object> objs = packet.getModifier().withType(Object.class);
         Object raw = objs.read(0);

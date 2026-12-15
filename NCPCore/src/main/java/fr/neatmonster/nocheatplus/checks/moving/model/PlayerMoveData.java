@@ -14,6 +14,7 @@
  */
 package fr.neatmonster.nocheatplus.checks.moving.model;
 
+import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 
@@ -33,8 +34,11 @@ import fr.neatmonster.nocheatplus.compat.AlmostBoolean;
 public class PlayerMoveData extends MoveData {
 
     public boolean sprinting;
+    public Boolean packetShift;
+    public Boolean previousTickShift;
     /** Jump Boost level at this segment, before accounting for the current jump phase. */
     public double jumpAmplifier = Double.NaN;
+    public List<Double> jumpAmplifierCandidates = Collections.emptyList();
 
     //////////////////////////////////////////////////////////
     // Reset with set, could be lazily set during checking.
@@ -355,7 +359,10 @@ public class PlayerMoveData extends MoveData {
     
     @Override
     protected void resetBase() {
+        packetShift = null;
+        previousTickShift = null;
         jumpAmplifier = Double.NaN;
+        jumpAmplifierCandidates = Collections.emptyList();
         // Properties of the player.
         hasAttackSlowDown = false;
         isSneakingOnEdge = false;

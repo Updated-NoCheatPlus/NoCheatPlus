@@ -922,8 +922,9 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
 //                //to.setPitch(currentPitch);
 //            }
             
-            // Normal move: fire from -> to (client onGround from Player#isOnGround at to)
+            // Normal move: use the same packet for input and for the end ground state.
             DataPacketFlying toPacket = null;
+            DataPacketFlying fromGroundPacket = null;
             {
                 final NetData netData = pData.getGenericInstance(NetData.class);
                 final long lastMatchedToSeq = netData.getLastMatchedMoveToSequence();
@@ -947,6 +948,9 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
                     final DataPacketFlying packetData = flyingQueue[idx];
                     if (packetData != null && packetData.hasPos && TrigUtil.isSamePos(to.getX(), to.getY(), to.getZ(), packetData.getX(), packetData.getY(), packetData.getZ())) {
                         toPacket = packetData;
+                        if (idx + 1 < flyingQueue.length) {
+                            fromGroundPacket = flyingQueue[idx + 1];
+                        }
                         netData.updateLastMatchedMoveToSequence(packetData.getSequence());
                         break;
                     }
@@ -969,7 +973,12 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
                     //TODO: We now have some extra look,ground if fromIndex - toIndex > 1. Now how to feed in 0.03 reconstructor if there is, from here? 
                 }
             }
-            data.setPendingBukkitGround(player, data.playerMoves.getFirstPastMove());
+            if (toPacket == null) {
+                data.setPendingBukkitGround(player, data.playerMoves.getFirstPastMove());
+            }
+            else {
+                data.setPendingClientPacketGround(fromGroundPacket, toPacket, false);
+            }
             moveInfo.set(player, from, to, cc.yOnGround);
             checkPlayerMove(player, from, to, 0, moveInfo, debug, data, cc, pData, event, true, toPacket);
         }
@@ -1144,9 +1153,10 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
                         }
                         /* The 'from' location skipped/lost by Bukkit in the flying queue */
                         //currentFromIndex = i;
-                        segmentFromPacket = filteredFlyingQueue[i];
                         packet = new Location(from.getWorld(), filteredFlyingQueue[i].getX(), filteredFlyingQueue[i].getY(), filteredFlyingQueue[i].getZ(), currentYaw, currentPitch);
                     }
+                    // A ground-only or look packet can change the state before the next position.
+                    segmentFromPacket = filteredFlyingQueue[i];
                 }
             }
             else {
@@ -1299,6 +1309,8 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         ////////////////////////////////////
         thisMove.set(pFrom, pTo);
         final DataPacketInput packetInput = toPacket == null ? null : toPacket.getInput();
+        thisMove.packetShift = packetInput == null ? null : packetInput.shift;
+        thisMove.previousTickShift = toPacket == null ? null : toPacket.getPreviousTickShift();
         if (packetInput != null) {
             data.input.set(Boolean.compare(packetInput.left, packetInput.right),
                 Boolean.compare(packetInput.forward, packetInput.backward),
@@ -1320,6 +1332,9 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         final boolean hasPacketJumpAmplifier = !Double.isNaN(packetJumpAmplifier);
         final double jumpAmplifier = hasPacketJumpAmplifier ? packetJumpAmplifier : aux.getJumpAmplifier(player);
         thisMove.jumpAmplifier = jumpAmplifier;
+        if (hasPacketJumpAmplifier) {
+            thisMove.jumpAmplifierCandidates = toPacket.getJumpAmplifierCandidates();
+        }
         if (jumpAmplifier > data.jumpAmplifier || hasPacketJumpAmplifier && pFrom.isOnGround()) {
             data.jumpAmplifier = jumpAmplifier;
         }
@@ -1526,12 +1541,14 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
 
         // 3: Morepackets.
         if (pData.isCheckActive(CheckType.MOVING_MOREPACKETS, player) && (newTo == null || data.isMorePacketsSetBackOldest())) {
-            /* Always check morepackets, if there is a chance that setting/overriding newTo is appropriate, to avoid packet speeding using micro-violations. */
-            final Location mpNewTo = morePackets.check(player, pFrom, pTo, newTo == null, data, cc, pData);
-            if (mpNewTo != null) {
-                // Only override set back, if the morepackets set back location is older/-est. 
-                if (newTo != null && debug) debug(player, "Override set back by the older morepackets set back.");
-                newTo = mpNewTo;
+            // Only a matched packet can account for the intermediate part of a Bukkit split.
+            if (toPacket != null ? toPacket.markCountedForMorePackets() : isNormalOrPacketSplitMove || multiMoveCount != 1) {
+                final long packetTime = toPacket == null ? System.currentTimeMillis() : toPacket.time;
+                final Location mpNewTo = morePackets.check(player, pFrom, pTo, newTo == null, data, cc, pData, packetTime);
+                if (mpNewTo != null) {
+                    if (newTo != null && debug) debug(player, "Override set back by the older morepackets set back.");
+                    newTo = mpNewTo;
+                }
             }
         }
         // Otherwise we need to clear their data.
@@ -1541,11 +1558,11 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         ////////////////////////////////////////////
         // Reset jump amplifier if needed.        //
         ////////////////////////////////////////////
-        if ((checkSf || checkCf) && jumpAmplifier != data.jumpAmplifier) {
+        if ((checkSf || checkCf) && thisMove.jumpAmplifier != data.jumpAmplifier) {
             // TODO: General cool-down for latency?
             if (thisMove.touchedGround || !checkSf && (pFrom.isOnGround() || pTo.isOnGround())) {
                 // (No need to check from/to for onGround, if SurvivalFly is to be checked.)
-                data.jumpAmplifier = jumpAmplifier;
+                data.jumpAmplifier = thisMove.jumpAmplifier;
             }
         }
 

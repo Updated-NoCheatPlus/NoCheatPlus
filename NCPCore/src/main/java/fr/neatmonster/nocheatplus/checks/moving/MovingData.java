@@ -491,8 +491,7 @@ public class MovingData extends ACheckData implements IDataOnRemoveSubCheckData,
             pendingClientFromOnGround = lastMove.clientToOnGround;
         }
         else {
-            pendingHasClientFromOnGround = true;
-            pendingClientFromOnGround = pendingClientToOnGround;
+            pendingHasClientFromOnGround = false;
         }
         pendingHasClientToHorizontalCollision = false;
     }

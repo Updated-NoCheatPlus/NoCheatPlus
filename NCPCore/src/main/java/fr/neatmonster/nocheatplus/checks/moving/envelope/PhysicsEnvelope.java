@@ -232,7 +232,10 @@ public class PhysicsEnvelope {
         ////////////////////////////////////
         // Validate motion and update the headObstruction flag, if the player does actually collide with something above.
         if (checkMotion) {
-            double jumpGain = data.liftOffEnvelope.getJumpGain(data.jumpAmplifier) * attributeAccess.getHandle().getJumpGainMultiplier(player);
+            final double jumpMultiplier = attributeAccess.getHandle().getJumpGainMultiplier(player);
+            double jumpGain = data.liftOffEnvelope == LiftOffEnvelope.LIMIT_WEBS && from.isInWeb()
+                    ? LiftOffEnvelope.NORMAL.getJumpGain(data.jumpAmplifier) * jumpMultiplier * data.nextStuckInBlockVertical
+                    : data.liftOffEnvelope.getJumpGain(data.jumpAmplifier) * jumpMultiplier;
             Vector collisionVector = from.collide(new Vector(thisMove.xDistance, jumpGain, thisMove.zDistance), fromOnGround || thisMove.fromLostGround, from.getBoundingBox());
             thisMove.headObstructed = jumpGain != collisionVector.getY() && thisMove.yDistance >= 0.0 && !toOnGround; // For setting the flag, we don't care about the correct speed.
             jumpGain = collisionVector.getY();
