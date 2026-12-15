@@ -105,12 +105,6 @@ permissions:
         default: false
     nocheatplus.checks.inventory.instantbow.silent:
         default: false
-    nocheatplus.checks.inventory.instanteat.silent:
-        default: false
-    nocheatplus.checks.inventory.items.silent:
-        default: false
-    nocheatplus.checks.inventory.open.silent:
-        default: false
     nocheatplus.checks.moving.creativefly.silent:
         default: false
     nocheatplus.checks.moving.morepackets.silent:
@@ -138,6 +132,8 @@ permissions:
     nocheatplus.checks.net.packetfrequency.silent:
         default: false
     nocheatplus.checks.net.wrongturn.silent:
+        default: false
+    nocheatplus.checks.net.togglefrequency.silent:
         default: false
     # Check bypass permissions:
     nocheatplus.checks:
@@ -244,16 +240,8 @@ permissions:
                         description: Allow to bypass the Gutenberg check.
                     nocheatplus.checks.inventory.instantbow:
                         description: Allow the player to bypass the InstantBow check.
-                    nocheatplus.checks.inventory.inventorymove:
-                        description: Allow the player to bypass the InventoryMove check.
                     nocheatplus.checks.inventory.moreinventory:
                         description: Allow the player to bypass the MoreInventory check.
-                    nocheatplus.checks.inventory.instanteat:
-                        description: Allow the player to bypass the InstantEat check.
-                    nocheatplus.checks.inventory.items:
-                        description: Allow the player to bypass the items check (illegal enchantments/dupes).
-                    nocheatplus.checks.inventory.open:
-                        description: Check for open inventories on special transitions, such as teleportation.
             nocheatplus.checks.moving:
                 description: Allow the player to bypass all Moving checks.
                 children:
@@ -295,6 +283,8 @@ permissions:
                   description: Bypass the PacketFrequency check (overall packet spam).
                 nocheatplus.checks.net.wrongturn:
                   description: Allow the player to bypass the WrongTurn check.
+                nocheatplus.checks.net.togglefrequency:
+                  description: Allow the player to bypass the ToggleFrequency check (sneak/sprint packet spam).
                   
     nocheatplus.notify:
         description: Receive notifications about violations in-game.

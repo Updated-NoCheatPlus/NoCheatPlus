@@ -261,7 +261,6 @@ public class InventoryListener extends CheckListener implements JoinLeaveListene
         }
         
         data.lastClickTime = now;
-        data.clickedSlotType = event.getSlotType();
         // Cancel the event.
         if (cancel || keepCancel) {
             event.setCancelled(true);
@@ -327,7 +326,6 @@ public class InventoryListener extends CheckListener implements JoinLeaveListene
         final Player player = event.getPlayer();
         final IPlayerData pData = DataManager.getPlayerData(player);
         final InventoryData data = pData.getGenericInstance(InventoryData.class);
-        final CombinedData cData = pData.getGenericInstance(CombinedData.class);
         // Set the container opening time.
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock() != null
             // Sneaking and right clicking with a block in hand will cause the player to place the block down, not to open the container.
@@ -474,7 +472,6 @@ public class InventoryListener extends CheckListener implements JoinLeaveListene
     
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
     public void onPlayerPortal(final PlayerPortalEvent event) {
-        // Note: ignore cancelother setting.
         final IPlayerData pData = DataManager.getPlayerData(event.getPlayer());
         event.getPlayer().closeInventory();
         if (pData.isDebugActive(CheckType.INVENTORY)) {
@@ -501,7 +498,7 @@ public class InventoryListener extends CheckListener implements JoinLeaveListene
             final IPlayerData pData = DataManager.getPlayerData(player);
             player.closeInventory();
             if (pData.isDebugActive(CheckType.INVENTORY)) {
-                    debug(player, "Force-close inventory on death.");
+                debug(player, "Force-close inventory on death.");
             }
         }
     }
@@ -574,7 +571,6 @@ public class InventoryListener extends CheckListener implements JoinLeaveListene
         final CombinedData cData = pData.getGenericInstance(CombinedData.class);
         final InventoryConfig cc = pData.getGenericInstance(InventoryConfig.class);
         final Inventory inv = BukkitAPIAccessFactory.getBukkitAccess().getTopInventory(event.getPlayer());
-        boolean moreInvCheck = false;
         if (moreInv.isEnabled(event.getPlayer(), pData) 
             && moreInv.check(event.getPlayer(), cData, pData, inv.getType(), inv, PoYdiff)) {
             for (int i = 1; i <= 4; i++) {
@@ -582,19 +578,15 @@ public class InventoryListener extends CheckListener implements JoinLeaveListene
                 // Ensure air-clicking is not detected... :)
                 if (item != null && !BlockProperties.isAir(item.getType())) {
                     // NOTE: dropItemsNaturally does not fire InvDrop events, so don't use it here. Simply close the inventory,
-                    event.getPlayer().closeInventory(); // Do not call Open.checkClose() here, as it checks for if the inventory is open again, and we're not interested in that.
+                    event.getPlayer().closeInventory(); 
                     if (pData.isDebugActive(CheckType.INVENTORY_MOREINVENTORY)) {
                         debug(event.getPlayer(), "On PlayerMoveEvent: force-close inventory on MoreInv detection.");
                     }
-                    moreInvCheck = true;
                     break;
                 }
             }
         }
-        if (moreInvCheck) {
-            // Already closed inventory; no need to also check for open-on-move.
-            return;
-        }
+        
     }
 
     @Override

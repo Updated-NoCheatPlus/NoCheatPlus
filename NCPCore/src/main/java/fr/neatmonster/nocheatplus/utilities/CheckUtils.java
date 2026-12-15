@@ -99,45 +99,6 @@ public class CheckUtils {
     }
 
     /**
-     * Guess some last-action time, likely to be replaced with centralized
-     * PlayerData use.
-     *
-     * @param player
-     *            the player
-     * @param now
-     *            the now
-     * @param maxAge
-     *            Maximum age in milliseconds.
-     * @return Return timestamp or Long.MIN_VALUE if not possible or beyond
-     *         maxAge.
-     */
-    public static final long guessKeepAliveTime(final Player player, 
-            final long now, final long maxAge, final IPlayerData pData){
-        final int tick = TickTask.getTick();
-        long ref = Long.MIN_VALUE;
-        // Estimate last fight action time (important for gode modes).
-        final FightData fData = pData.getGenericInstance(FightData.class); 
-        ref = Math.max(ref, now - 50L * (tick - fData.lastAttackTick)); // Ignore lag.
-        // Health regain (not unimportant).
-        ref = Math.max(ref, fData.regainHealthTime);
-        // Move time.
-        ref = Math.max(ref, pData.getGenericInstance(CombinedData.class).lastMoveTime);
-        // Inventory.
-        final InventoryData iData = pData.getGenericInstance(InventoryData.class);
-        ref = Math.max(ref, iData.lastClickTime);
-        ref = Math.max(ref, iData.fastConsumeInteract);
-        // BlcokBreak/interact.
-        final BlockBreakData bbData = pData.getGenericInstance(BlockBreakData.class);
-        ref = Math.max(ref, bbData.frequencyBuckets.lastUpdate());
-        ref = Math.max(ref, bbData.fastBreakfirstDamage);
-        // TODO: More, less ...
-        if (ref > now || ref < now - maxAge){
-            return Long.MIN_VALUE;
-        }
-        return ref;
-    }
-
-    /**
      * Static relay for the check-specific convenience methods, logging with
      * standard format ([check_type] [player_name] ...).
      *

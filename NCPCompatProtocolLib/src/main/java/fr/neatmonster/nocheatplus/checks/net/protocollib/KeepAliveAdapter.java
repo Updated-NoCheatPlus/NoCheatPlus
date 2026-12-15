@@ -20,8 +20,10 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
 import com.comphenix.protocol.PacketType;
+import com.comphenix.protocol.events.PacketContainer;
 import com.comphenix.protocol.events.ListenerPriority;
 import com.comphenix.protocol.events.PacketEvent;
+import com.comphenix.protocol.reflect.StructureModifier;
 
 import fr.neatmonster.nocheatplus.NCPAPIProvider;
 import fr.neatmonster.nocheatplus.checks.CheckType;
@@ -69,7 +71,8 @@ public class KeepAliveAdapter extends BaseAdapter {
         final IPlayerData pData = DataManager.getPlayerDataSafe(player);
         if (pData == null) return;
         final NetData data = pData.getGenericInstance(NetData.class);
-        recordKeepAlivePacketDetails(event, data, time);
+        final Long id = readKeepAlivePacketId(event.getPacket());
+        data.recordKeepAlivePacket(time, id != null, id == null ? 0L : id.longValue());
         data.lastKeepAliveTime = time;
         final NetConfig cc = pData.getGenericInstance(NetConfig.class);
 
@@ -83,12 +86,6 @@ public class KeepAliveAdapter extends BaseAdapter {
         }
     }
 
-    private void recordKeepAlivePacketDetails(final PacketEvent event, final NetData data, final long time) {
-        final KeepAlivePacketInfo info = KeepAlivePacketInfo.read(event.getPacket());
-        data.recordKeepAlivePacket(time, info.idAvailable, info.id, info.idType, info.longCount, info.intCount,
-                event.isAsync(), Thread.currentThread().getName());
-    }
-
     @Override
     public void onPacketSending(PacketEvent event) {
         final Player player = event.getPlayer();
@@ -99,9 +96,32 @@ public class KeepAliveAdapter extends BaseAdapter {
         if (pData == null) {
             return;
         }
-        final KeepAlivePacketInfo info = KeepAlivePacketInfo.read(event.getPacket());
+        final Long id = readKeepAlivePacketId(event.getPacket());
         pData.getGenericInstance(NetData.class).recordOutgoingKeepAlivePacket(System.currentTimeMillis(),
-                info.idAvailable, info.id, info.idType, info.longCount, info.intCount,
-                event.isAsync(), Thread.currentThread().getName());
+                id != null, id == null ? 0L : id.longValue());
+    }
+
+    private static Long readKeepAlivePacketId(final PacketContainer packet) {
+        try {
+            final StructureModifier<Long> longs = packet.getLongs();
+            if (longs.size() > 0) {
+                final Long value = longs.read(0);
+                if (value != null) {
+                    return value;
+                }
+            }
+        }
+        catch (Throwable ignored) {}
+        try {
+            final StructureModifier<Integer> integers = packet.getIntegers();
+            if (integers.size() > 0) {
+                final Integer value = integers.read(0);
+                if (value != null) {
+                    return value.longValue();
+                }
+            }
+        }
+        catch (Throwable ignored) {}
+        return null;
     }
 }

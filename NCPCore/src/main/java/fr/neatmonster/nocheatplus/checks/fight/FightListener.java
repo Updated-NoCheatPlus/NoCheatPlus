@@ -259,7 +259,6 @@ public class FightListener extends CheckListener implements JoinLeaveListener{
         // Can't attack with an inventory open.
         if (cc.enforceClosedInventory && !damaged.isDead()) {
             if (InventoryUtil.hasInventoryOpen(player)) {
-                // Do not call Open.checkClose here to prevent a disabled open check from deactivating this feature.
                 player.closeInventory();
                 pData.getGenericInstance(InventoryData.class).inventoryOpenTime = 0;
                 Improbable.feed(player, 1.5f, System.currentTimeMillis());

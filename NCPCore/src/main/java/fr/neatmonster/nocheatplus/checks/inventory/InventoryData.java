@@ -70,6 +70,4 @@ public class InventoryData extends ACheckData {
     public Material fastConsumeFood;
     public long fastConsumeInteract;
     
-    // Data of the Open check.
-    public SlotType clickedSlotType = null;
 }
