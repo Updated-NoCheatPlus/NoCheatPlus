@@ -719,6 +719,7 @@ public class RichEntityLocation extends RichBoundsLocation {
         final int iMaxY = MathUtil.ceil(maxY - 0.001 - extraContraction);
         final int iMinZ = MathUtil.floor(minZ + 0.001);
         final int iMaxZ = MathUtil.ceil(maxZ - 0.001);
+        final boolean modernCurrent = GenericVersion.isAtLeast(entity, "26.4");
         double maxSubmersionDepth = 0.0; // how far the entity is submerged in the liquid.
         Vector pushingVector = new Vector();
         int liquidCollisionCount = 0; // Count the number of blocks containing liquid that intersect with the entity’s bounding box
@@ -746,7 +747,8 @@ public class RichEntityLocation extends RichBoundsLocation {
                         double liquidSurfaceY = y + liquidHeight;
                         if (liquidSurfaceY >= minY + 0.001 && liquidHeight != 0.0 && !(entity instanceof Player && ((Player) entity).isFlying())) {
                             // Collided.
-                            maxSubmersionDepth = Math.max(liquidSurfaceY - minY + 0.001, maxSubmersionDepth); // 0.001 is the Magic number the game uses to expand the box with newer versions.
+                            // 26.4 intersects the contracted box but measures depth from the original box.
+                            maxSubmersionDepth = Math.max(liquidSurfaceY - minY + (modernCurrent ? 0.0 : 0.001), maxSubmersionDepth); // 0.001 is the Magic number the game uses to expand the box with newer versions.
                             // Determine to push speed by using the current flow of the liquid.
                             Vector flowVector = getFlowForceVector(x, y, z, liquidTypeFlag);
                             if (maxSubmersionDepth < 0.4) {
@@ -773,6 +775,9 @@ public class RichEntityLocation extends RichBoundsLocation {
             // WATER: 0.014
             // NOTE: Water first then Lava (fixes issue with the player's box being both in water and in lava)
             double flowSpeedMultiplier = isInWater() ? 0.014 : (world.isUltraWarm() ? 0.007 : 0.0023333333333333335);
+            if (modernCurrent && pushingVector.lengthSquared() < 1.0E-5F) {
+                return new Vector();
+            }
             if (pushingVector.lengthSquared() > 0.0) {
                 if (liquidCollisionCount > 0) {
                     // Average the pushing vector when calculating the liquid’s overall pushing force on the entity
@@ -783,7 +788,7 @@ public class RichEntityLocation extends RichBoundsLocation {
                     pushingVector = pushingVector.normalize();
                 }
                 pushingVector = pushingVector.multiply(flowSpeedMultiplier); 
-                if (GenericVersion.isAtLeast(entity, "26.4")) {
+                if (modernCurrent) {
                     // The minimum applies to the resulting horizontal speed (old speed + push), not to the old speed per axis.
                     final double pushLength = pushingVector.length();
                     final double resultX = xDistance + pushingVector.getX();

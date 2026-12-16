@@ -51,6 +51,17 @@ public class DataPacketFlying extends DataLocation {
     private DataPacketInput input;
     private Boolean previousTickShift;
     private boolean countedForMorePackets;
+    private double levitationLevel = Double.NaN;
+    public Boolean slowFalling;
+
+    public double getLevitationLevel() {
+        return levitationLevel;
+    }
+
+    public void setLevitationLevel(final double level) {
+        levitationLevel = level;
+    }
+
     private double jumpAmplifier = Double.NaN;
 
     private List<Double> jumpAmplifierCandidates = Collections.emptyList();

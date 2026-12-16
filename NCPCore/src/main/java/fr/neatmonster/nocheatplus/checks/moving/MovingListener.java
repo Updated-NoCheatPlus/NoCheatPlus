@@ -1332,6 +1332,8 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         final boolean hasPacketJumpAmplifier = !Double.isNaN(packetJumpAmplifier);
         final double jumpAmplifier = hasPacketJumpAmplifier ? packetJumpAmplifier : aux.getJumpAmplifier(player);
         thisMove.jumpAmplifier = jumpAmplifier;
+        thisMove.levitationLevel = toPacket == null ? Double.NaN : toPacket.getLevitationLevel();
+        thisMove.slowFalling = toPacket == null ? null : toPacket.slowFalling;
         if (hasPacketJumpAmplifier) {
             thisMove.jumpAmplifierCandidates = toPacket.getJumpAmplifierCandidates();
         }

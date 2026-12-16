@@ -15,6 +15,7 @@
 package fr.neatmonster.nocheatplus.checks.net.protocollib;
 
 import org.bukkit.entity.Player;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.plugin.Plugin;
 
 import com.comphenix.protocol.PacketType;
@@ -29,7 +30,7 @@ import fr.neatmonster.nocheatplus.compat.bukkit.BridgePotionEffect;
 import fr.neatmonster.nocheatplus.players.DataManager;
 import fr.neatmonster.nocheatplus.players.IPlayerData;
 
-/** Track Jump Boost as it is confirmed by the client. */
+/** Track movement effects as they are confirmed by the client. */
 public class JumpBoostAdapter extends BaseAdapter {
 
     public JumpBoostAdapter(final Plugin plugin) {
@@ -49,13 +50,21 @@ public class JumpBoostAdapter extends BaseAdapter {
         }
         final PacketContainer packet = event.getPacket();
         final double amplifier;
-        if (event.getPacketType() == PacketType.Play.Server.RESPAWN) {
+        final boolean respawn = event.getPacketType() == PacketType.Play.Server.RESPAWN;
+        final boolean levitation;
+        final boolean slowFalling;
+        if (respawn) {
+            levitation = false;
+            slowFalling = false;
             amplifier = Double.NaN;
         }
         else {
             final Integer entityId = packet.getIntegers().readSafely(0);
+            final PotionEffectType effect = packet.getEffectTypes().readSafely(0);
+            levitation = effect != null && effect.equals(BridgePotionEffect.LEVITATION);
+            slowFalling = effect != null && effect.equals(BridgePotionEffect.SLOW_FALLING);
             if (entityId == null || entityId.intValue() != player.getEntityId()
-                    || !BridgePotionEffect.JUMP_BOOST.equals(packet.getEffectTypes().readSafely(0))) {
+                    || !levitation && !slowFalling && !BridgePotionEffect.JUMP_BOOST.equals(effect)) {
                 return;
             }
             // In 26.3 the second integer in the update packet is the zero-based amplifier.
@@ -76,7 +85,28 @@ public class JumpBoostAdapter extends BaseAdapter {
             @Override
             public void onPostEvent(final PacketEvent sent) {
                 final int sequence = channel.send(player);
-                if (sequence > 0) {
+                if (respawn) {
+                    data.resetLevitationLevel();
+                }
+                if (slowFalling) {
+                    if (sequence > 0) {
+                        data.queueSlowFalling(sequence, event.getPacketType() == PacketType.Play.Server.ENTITY_EFFECT);
+                        channel.addTask(sequence, () -> data.acknowledgeSlowFalling(sequence));
+                    }
+                    else {
+                        data.resetLevitationLevel();
+                    }
+                }
+                else if (levitation) {
+                    if (sequence > 0) {
+                        data.queueLevitationLevel(sequence, amplifier);
+                        channel.addTask(sequence, () -> data.acknowledgeLevitationLevel(sequence));
+                    }
+                    else {
+                        data.resetLevitationLevel();
+                    }
+                }
+                else if (sequence > 0) {
                     data.queueJumpAmplifier(sequence, amplifier);
                     channel.addTask(sequence, () -> data.acknowledgeJumpAmplifier(sequence));
                 }

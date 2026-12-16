@@ -123,6 +123,11 @@ public class NetData extends ACheckData {
     private DataPacketInput latestInput;
     private DataPacketInput lastTickInput;
     /** Client-confirmed Jump Boost level, guarded by the flying queue lock. */
+    private double levitationLevel = Double.NaN;
+    private Boolean slowFalling;
+    private final NavigableMap<Integer, Boolean> pendingSlowFalling = new TreeMap<>();
+    private final NavigableMap<Integer, Double> pendingLevitationLevels = new TreeMap<>();
+
     private double jumpAmplifier = Double.NaN;
     private final NavigableMap<Integer, Double> pendingJumpAmplifiers = new TreeMap<>();
     private List<Double> jumpAmplifierCandidates = Collections.emptyList();
@@ -152,6 +157,7 @@ public class NetData extends ACheckData {
     public void onJoin(final Player player) {
         teleportQueue.clear();
         confirmJumpAmplifier(Double.NaN);
+        resetLevitationLevel();
         clearFlyingQueue(true);
         clearKeepAliveTracking();
     }
@@ -159,6 +165,7 @@ public class NetData extends ACheckData {
     public void onLeave(Player player) {
         teleportQueue.clear();
         confirmJumpAmplifier(Double.NaN);
+        resetLevitationLevel();
         clearFlyingQueue(true);
         clearKeepAliveTracking();
     }
@@ -279,6 +286,8 @@ public class NetData extends ACheckData {
         packetData.setSprintState(sprintStart, !hasSprintCommand && initialSprinting);
         packetData.setInput(latestInput);
         packetData.setPreviousTickShift(lastTickInput == null ? null : lastTickInput.shift);
+        packetData.setLevitationLevel(levitationLevel);
+        packetData.slowFalling = slowFalling;
         packetData.setJumpAmplifier(jumpAmplifier, jumpAmplifierCandidates);
         packetData.setSequence(++maxSequence);
         flyingQueue.addFirst(packetData);
@@ -305,6 +314,66 @@ public class NetData extends ACheckData {
         lock.lock();
         try {
             lastTickInput = latestInput;
+        }
+        finally {
+            lock.unlock();
+        }
+    }
+
+    public void resetLevitationLevel() {
+        lock.lock();
+        try {
+            levitationLevel = Double.NaN;
+            pendingLevitationLevels.clear();
+            slowFalling = null;
+            pendingSlowFalling.clear();
+        }
+        finally {
+            lock.unlock();
+        }
+    }
+
+    public void queueSlowFalling(final int sequence, final boolean active) {
+        lock.lock();
+        try {
+            pendingSlowFalling.put(sequence, active);
+        }
+        finally {
+            lock.unlock();
+        }
+    }
+
+    public void acknowledgeSlowFalling(final int sequence) {
+        lock.lock();
+        try {
+            if (pendingSlowFalling.containsKey(sequence)) {
+                slowFalling = pendingSlowFalling.get(sequence);
+                pendingSlowFalling.headMap(sequence, true).clear();
+            }
+        }
+        finally {
+            lock.unlock();
+        }
+    }
+
+    public void queueLevitationLevel(final int sequence, final double level) {
+        lock.lock();
+        try {
+            pendingLevitationLevels.put(sequence, level);
+        }
+        finally {
+            lock.unlock();
+        }
+    }
+
+    public void acknowledgeLevitationLevel(final int sequence) {
+        lock.lock();
+        try {
+            final Double level = pendingLevitationLevels.get(sequence);
+            if (level != null) {
+                levitationLevel = level;
+                pendingLevitationLevels.headMap(sequence, true).clear();
+            }
         }
         finally {
             lock.unlock();

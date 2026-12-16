@@ -307,7 +307,7 @@ public class HiddenMotionReconstructor {
             }
             else {
                 if (cData.wasLevitating) {
-                    yBox[0] += (0.05 * data.lastLevitationLevel - (depthIndex == 0 ? lastMove.yAllowedDistance : incomingY)) * 0.2;
+                    yBox[0] += (0.05 * data.lastLevitationLevel - yBox[0]) * 0.2;
                 }
                 else yBox[0] -= data.lastGravity;
                 yBox[0] *= data.lastFrictionVertical;

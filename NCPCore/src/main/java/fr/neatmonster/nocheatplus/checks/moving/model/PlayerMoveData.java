@@ -37,6 +37,8 @@ public class PlayerMoveData extends MoveData {
     public Boolean packetShift;
     public Boolean previousTickShift;
     /** Jump Boost level at this segment, before accounting for the current jump phase. */
+    public double levitationLevel = Double.NaN;
+    public Boolean slowFalling;
     public double jumpAmplifier = Double.NaN;
     public List<Double> jumpAmplifierCandidates = Collections.emptyList();
 
@@ -361,6 +363,8 @@ public class PlayerMoveData extends MoveData {
     protected void resetBase() {
         packetShift = null;
         previousTickShift = null;
+        levitationLevel = Double.NaN;
+        slowFalling = null;
         jumpAmplifier = Double.NaN;
         jumpAmplifierCandidates = Collections.emptyList();
         // Properties of the player.

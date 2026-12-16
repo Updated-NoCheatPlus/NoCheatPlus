@@ -386,15 +386,19 @@ public class SurvivalFly extends Check {
         data.lastStuckInBlockHorizontal = data.nextStuckInBlockHorizontal;
         data.lastBlockSpeedMultiplier = data.nextBlockSpeedMultiplier;
         data.lastInertia = data.nextInertia;
-        data.lastLevitationLevel = !Double.isInfinite(Bridge1_9.getLevitationAmplifier(player)) ? Bridge1_9.getLevitationAmplifier(player) + 1 : 0.0;
+        final double serverLevitation = Bridge1_9.getLevitationAmplifier(player);
+        data.lastLevitationLevel = Double.isNaN(thisMove.levitationLevel)
+                ? (Double.isInfinite(serverLevitation) ? 0.0 : serverLevitation + 1.0)
+                : thisMove.levitationLevel;
         data.lastGravity = data.nextGravity;
         if (!applyTrackedPush(player, pData, data, to, false)) {
             data.lastCollidingEntitiesLocations = CollisionUtil.getCollidingEntitiesLocations(player);
         }
         cData.wasSprinting = thisMove.sprinting;
         cData.wasPressingShift = pData.isShiftKeyPressed();
-        cData.wasSlowFalling = !Double.isInfinite(Bridge1_13.getSlowfallingAmplifier(player));
-        cData.wasLevitating = !Double.isInfinite(Bridge1_9.getLevitationAmplifier(player));
+        cData.wasSlowFalling = thisMove.slowFalling == null
+                ? Double.isFinite(Bridge1_13.getSlowfallingAmplifier(player)) : thisMove.slowFalling;
+        cData.wasLevitating = data.lastLevitationLevel > 0.0;
         cData.wasGliding = Bridge1_9.isGliding(player); 
         // Log tags added after violation handling.
         if (debug && tags.size() > tagsLength) {
@@ -770,7 +774,9 @@ public class SurvivalFly extends Check {
         // Determine inertia and acceleration to calculate speed with.
         // Only check using the 'from' position because it is the current location of the player (NMS-wise)
         if (from.isInWater()) {
-            data.nextInertia = Bridge1_13.isSwimming(player) ? Magic.HORIZONTAL_SWIMMING_INERTIA : Magic.WATER_HORIZONTAL_INERTIA;
+            // Water travel uses sprint state even before the player enters the swimming pose.
+            final boolean waterSprint = pData.getClientVersion().isAtLeast(ClientVersion.V_1_13) && thisMove.sprinting;
+            data.nextInertia = waterSprint ? Magic.HORIZONTAL_SWIMMING_INERTIA : Magic.WATER_HORIZONTAL_INERTIA;
             /* Per-tick speed gain. */
             float acceleration = Magic.LIQUID_ACCELERATION;
             float StriderLevel = attributeAccess.getHandle().getWaterMovementEfficiency(player);
@@ -1896,7 +1902,8 @@ public class SurvivalFly extends Check {
     private void applyVerticalScheduledPhase(final MotionPhaseId id, final MotionSchedule schedule, final Player player, final IPlayerData pData,
                                              final MovingData data, final CombinedData cData, final PlayerMoveData thisMove, final PlayerMoveData lastMove,
                                              final PlayerLocation from, final PlayerLocation to, final double[] yTheoreticalDistance, final boolean[] collideLiquidY,
-                                             final boolean fromOnGround, final boolean onGround, final double yBeforeMove) {
+                                             final boolean fromOnGround, final boolean onGround, final double yBeforeMove,
+                                             final double alternativeLevitationLevel, final boolean alternativeSlowFalling) {
         switch (id) {
         case SLIME_BOUNCE:
             // Pressing space on a bouncy block overrides the bounce. That case returns from the jump envelope above.
@@ -2002,15 +2009,32 @@ public class SurvivalFly extends Check {
                 tags.add("v_lava");
             }
             else {
-                if (cData.wasLevitating) {
+                final double gravity = cData.wasSlowFalling && yBeforeMove <= 0.0
+                        ? Math.min(data.lastGravity, Magic.SLOW_FALL_GRAVITY) : data.lastGravity;
+                if (!Double.isNaN(alternativeLevitationLevel)) {
+                    yTheoreticalDistance[0] = applyAirGravity(yTheoreticalDistance[0], data.lastLevitationLevel, gravity);
+                    final double alternativeGravity = alternativeSlowFalling && yTheoreticalDistance[1] <= 0.0
+                            ? Math.min(data.lastGravity, Magic.SLOW_FALL_GRAVITY) : data.lastGravity;
+                    yTheoreticalDistance[1] = applyAirGravity(yTheoreticalDistance[1], alternativeLevitationLevel, alternativeGravity);
+                    if (schedule.areBlockEffectsAfterFriction()) {
+                        thisMove.motionYAtStepOn = applyAirGravity(thisMove.motionYAtStepOn, data.lastLevitationLevel, gravity);
+                    }
+                }
+                else if (cData.wasLevitating) {
                     if (schedule.areBlockEffectsAfterFriction()) thisMove.motionYAtStepOn += (0.05 * data.lastLevitationLevel - thisMove.motionYAtStepOn) * 0.2;
-                    configYAllowedDistance(thisMove, yTheoreticalDistance, (0.05 * data.lastLevitationLevel - lastMove.yAllowedDistance) * 0.2, Operation.ADD);
+                    // Apply levitation to the carried motion, including a cobweb or collision reset.
+                    configYAllowedDistance(thisMove, yTheoreticalDistance, 0.8, Operation.MULTIPLY);
+                    configYAllowedDistance(thisMove, yTheoreticalDistance, 0.01 * data.lastLevitationLevel, Operation.ADD);
                 }
                 else {
-                    configYAllowedDistance(thisMove, yTheoreticalDistance, data.lastGravity, Operation.SUBTRACT);
-                    if (schedule.areBlockEffectsAfterFriction()) thisMove.motionYAtStepOn -= data.lastGravity;
+                    configYAllowedDistance(thisMove, yTheoreticalDistance, gravity, Operation.SUBTRACT);
+                    if (schedule.areBlockEffectsAfterFriction()) thisMove.motionYAtStepOn -= gravity;
                 }
                 configYAllowedDistance(thisMove, yTheoreticalDistance, data.lastFrictionVertical, Operation.MULTIPLY);
+                if (!lastMove.toIsValid && !Double.isNaN(alternativeLevitationLevel)) {
+                    // A teleport resets carried friction; the first levitation step uses air drag.
+                    yTheoreticalDistance[1] = applyAirGravity(0.0, alternativeLevitationLevel, data.lastGravity) * data.nextFrictionVertical;
+                }
                 if (schedule.areBlockEffectsAfterFriction()) thisMove.motionYAtStepOn *= data.lastFrictionVertical;
                 tags.add("v_air");
             }
@@ -2437,13 +2461,34 @@ public class SurvivalFly extends Check {
             // With swimming speed not applied
             yTheoreticalDistance[2] = thisMove.yAllowedDistance;
         }
+        // The effect acknowledgement can arrive between movement packets even when a client tick sent no position.
+        double levitationCandidate = thisMove.levitationLevel;
+        if (Double.isNaN(levitationCandidate) || levitationCandidate == data.lastLevitationLevel
+                || !lastMove.toIsValid && fromOnGround && levitationCandidate == 0.0) {
+            final double serverAmplifier = Bridge1_9.getLevitationAmplifier(player);
+            // Effect durations count down locally. A client can expire the effect before acknowledging removal.
+            levitationCandidate = Double.isFinite(serverAmplifier) ? serverAmplifier + 1.0 : 0.0;
+        }
+        final boolean serverSlowFalling = Double.isFinite(Bridge1_13.getSlowfallingAmplifier(player));
+        final boolean alternativeSlowFalling = thisMove.slowFalling != null && thisMove.slowFalling != cData.wasSlowFalling
+                ? thisMove.slowFalling : serverSlowFalling;
+        final boolean predictLevitationTransition = yTheoreticalDistance == null
+                && !from.isInLiquid() && !lastMove.from.inLiquid && !from.isOnClimbable()
+                && !Double.isNaN(levitationCandidate)
+                && (levitationCandidate != data.lastLevitationLevel || !lastMove.toIsValid && levitationCandidate > 0.0
+                    || alternativeSlowFalling != cData.wasSlowFalling);
+        final double alternativeLevitationLevel = predictLevitationTransition ? levitationCandidate : Double.NaN;
+        if (predictLevitationTransition) {
+            yTheoreticalDistance = new double[]{thisMove.yAllowedDistance, thisMove.yAllowedDistance};
+            collideLiquidY = new boolean[2];
+        }
         // Carried vertical phases first, then this tick through collide. Horizontal phases in the list are ignored.
         final MotionSchedule verticalSchedule = MotionSchedule.forVersion(pData.getClientVersion());
         final double yBeforeMove = thisMove.yAllowedDistance;
         final double[] verticalCandidates = yTheoreticalDistance;
         final boolean[] verticalCollide = collideLiquidY;
         AxisScheduler.carryThenPre(verticalSchedule, id -> applyVerticalScheduledPhase(id, verticalSchedule, player, pData, data, cData, thisMove, lastMove, from, to, 
-                                                                                                    verticalCandidates, verticalCollide, fromOnGround, onGround, yBeforeMove), () -> {
+                                                                                                    verticalCandidates, verticalCollide, fromOnGround, onGround, yBeforeMove, alternativeLevitationLevel, alternativeSlowFalling), () -> {
             // Pass B: vertical velocity after gravity, friction, and the block effects this version still carries.
             if (data.survivalFlyVelocityPass && data.survivalFlyVelocityPending != null 
                 && data.survivalFlyVelocityPending.vertical != null) {
@@ -2472,6 +2517,10 @@ public class SurvivalFly extends Check {
                         break;
                     }
                 }
+            }
+            if (predictLevitationTransition) {
+                thisMove.yAllowedDistance = yTheoreticalDistance[0];
+                thisMove.collideY = collideLiquidY[0];
             }
             boolean found = false;
             for (int i = 0; i < yTheoreticalDistance.length; i++) {
@@ -2520,6 +2569,10 @@ public class SurvivalFly extends Check {
             }
         }
         return new double[]{thisMove.yAllowedDistance, yDistanceAboveLimit};
+    }
+
+    private static double applyAirGravity(final double motion, final double levitationLevel, final double gravity) {
+        return levitationLevel > 0.0 ? motion + (0.05 * levitationLevel - motion) * 0.2 : motion - gravity;
     }
 
     private double getLastYGroundRiptide(PlayerLocation from, PlayerMoveData lastMove, MovingData data, CombinedData cData) {

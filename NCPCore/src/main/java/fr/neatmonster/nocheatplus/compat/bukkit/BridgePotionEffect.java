@@ -74,6 +74,8 @@ public class BridgePotionEffect {
     public final static PotionEffectType SLOWNESS = getFirstNotNull("SLOWNESS", "SLOW");
     public final static PotionEffectType HASTE = getFirstNotNull("HASTE", "FAST_DIGGING");
     public final static PotionEffectType MINING_FATIGUE = getFirstNotNull("MINING_FATIGUE", "SLOW_DIGGING");
+    public static final PotionEffectType SLOW_FALLING = getFirstNotNull("SLOW_FALLING");
+    public static final PotionEffectType LEVITATION = getFirstNotNull("LEVITATION");
     public final static PotionEffectType JUMP_BOOST = getFirstNotNull("JUMP_BOOST", "JUMP");
     public final static PotionEffectType WEAVING = getFirst("WEAVING");
 }
