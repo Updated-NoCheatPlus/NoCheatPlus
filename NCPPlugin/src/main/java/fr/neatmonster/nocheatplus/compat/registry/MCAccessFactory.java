@@ -120,10 +120,6 @@ public class MCAccessFactory {
         // TODO: Quick return check (note special forks and package info not being usable).
 
         final String[] classNames = new String[] {
-                // Current DEV / LATEST: CB (Spigot)
-                // (CBDev shouldn't be needed/used anymore.  1.12 was the last version before full bukkit-api)
-                "fr.neatmonster.nocheatplus.compat.cbdev.MCAccessCBDev", // latest / tests.
-
                 // Dedicated: CB (Spigot)
                 "fr.neatmonster.nocheatplus.compat.spigotcb1_12_R1.MCAccessSpigotCB1_12_R1", //1.12-1.12.2
                 "fr.neatmonster.nocheatplus.compat.spigotcb1_11_R1.MCAccessSpigotCB1_11_R1", // 1.11.2 (1_11_R1)
@@ -145,9 +141,6 @@ public class MCAccessFactory {
                 "fr.neatmonster.nocheatplus.compat.cb2763.MCAccessCB2763", // 1.5.2
                 "fr.neatmonster.nocheatplus.compat.cb2691.MCAccessCB2691", // 1.5.1
                 "fr.neatmonster.nocheatplus.compat.cb2645.MCAccessCB2645", // 1.5
-                "fr.neatmonster.nocheatplus.compat.cb2602.MCAccessCB2602", // 1.4.7
-                "fr.neatmonster.nocheatplus.compat.cb2545.MCAccessCB2545", // 1.4.6
-                "fr.neatmonster.nocheatplus.compat.cb2512.MCAccessCB2512", // 1.4.5-R1.0
         };
 
         for (String className : classNames) {

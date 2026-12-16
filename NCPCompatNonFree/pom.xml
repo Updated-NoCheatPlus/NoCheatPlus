@@ -38,9 +38,6 @@
             <id>all</id>
             <modules>
                 <!-- Legacy, unsupported
-                <module>NCPCompatCB2512</module>
-                <module>NCPCompatCB2545</module>
-                <module>NCPCompatCB2602</module>
                 <module>NCPCompatCB2645</module>
                 <module>NCPCompatCB2691</module>
                 <module>NCPCompatCB2763</module>
@@ -118,9 +115,6 @@
             <id>cblegacy</id>
             <modules>
                 <!-- Legacy, unsupported
-                <module>NCPCompatCB2512</module>
-                <module>NCPCompatCB2545</module>
-                <module>NCPCompatCB2602</module>
                 -->
                 <module>NCPCompatCB2645</module>
                 <module>NCPCompatCB2691</module>
