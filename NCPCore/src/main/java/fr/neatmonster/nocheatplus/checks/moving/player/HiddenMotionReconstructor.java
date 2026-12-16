@@ -38,6 +38,7 @@ import fr.neatmonster.nocheatplus.utilities.math.MathUtil;
 import fr.neatmonster.nocheatplus.utilities.math.TrigUtil;
 import fr.neatmonster.nocheatplus.utilities.moving.Magic;
 import fr.neatmonster.nocheatplus.utilities.moving.MovingUtil;
+import fr.neatmonster.nocheatplus.checks.moving.envelope.PhysicsEnvelope;
 
 /**
  * A class to deal with the client's movement threshold values for sending flying packets to the server 
@@ -253,13 +254,15 @@ public class HiddenMotionReconstructor {
             final double verticalLiquidPushComponent, final double yBeforeMove) {
         switch (id) {
         case SLIME_BOUNCE:
-            if (!pData.isShiftKeyPressed() && yBox[0] < 0.0 && from.isOnBouncyBlock()) {
-                yBox[0] = from.isOnSlimeBlock() ? -yBox[0] : -yBox[0] * 0.66;
+            // Only a tick that landed bounces. The search doesn't collide, so only the first hidden tick can have landed.
+            if (depthIndex == 0 && !pData.isShiftKeyPressed() && yBox[0] < 0.0 && from.isOnBouncyBlock() 
+                && data.playerMoves.getCurrentMove().collideY) {
+                yBox[0] = PhysicsEnvelope.getBounceSpeed(pData, from.isOnSlimeBlock(), yBox[0], incomingY, data.lastGravity);
             }
             break;
         case INSIDE_BLOCKS:
             if (from.isSlidingDown()) {
-                yBox[0] = -Magic.SLIDE_SPEED_THROTTLE;
+                yBox[0] = pData.getClientVersion().isAtLeast(ClientVersion.V_1_21_2) ? MovingUtil.getNewDeltaY(-Magic.SLIDE_SPEED_THROTTLE) : -Magic.SLIDE_SPEED_THROTTLE;
             }
             break;
         case CLIMBABLE_POST_MOVE:
@@ -406,10 +409,8 @@ public class HiddenMotionReconstructor {
         // threshold, so this tick cannot be a hidden tick — stop recursing.
         // The threshold differs between old and new protocol versions.
         // ------------------------------------------------------------------
-        //Assume hidden still a thing after 1.18.2
-        //final double suppressionThreshold = pData.getClientVersion().isLowerThan(ClientVersion.V_1_18_2) ? Magic.Minecraft_minMoveSqDistance_legacy : Magic.Minecraft_minMoveSqDist_modern;
-        final double suppressionThreshold = Magic.Minecraft_minMoveSqDistance_legacy;
-        if (yDistance > suppressionThreshold) {
+        final double suppressionThreshold = pData.getClientVersion().isLowerThan(ClientVersion.V_1_18_2) ? Magic.Minecraft_minMoveSqDistance_legacy : Magic.Minecraft_minMoveSqDist_modern;
+        if (Math.abs(yDistance) >= suppressionThreshold) {
             return new double[]{0.0, targetY - totalY};
         }
         

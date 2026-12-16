@@ -1013,6 +1013,19 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
                         scanLimit = idx + 1; // exclusive
                     }
                     // If everything is older/equal, keep scanLimit at 0 -> immediate fallback below.
+                    // The previous event's "to" is this event's "from". Positions repeat (resting on slime lands on the
+                    // same spot every bounce), so matching "from" by position alone can pick a newer packet and drop moves.
+                    for (int idx = scanLimit; idx < flyingQueue.length; idx++) {
+                        final DataPacketFlying packetData = flyingQueue[idx];
+                        if (packetData == null) {
+                            continue;
+                        }
+                        if (packetData.getSequence() == lastMatchedToSeq && packetData.hasPos 
+                            && TrigUtil.isSamePos(from.getX(), from.getY(), from.getZ(), packetData.getX(), packetData.getY(), packetData.getZ())) {
+                            fromIndex = idx;
+                        }
+                        break;
+                    }
                 }
 
                 // Pass 1: scan the "new" prefix [0..scanLimit).

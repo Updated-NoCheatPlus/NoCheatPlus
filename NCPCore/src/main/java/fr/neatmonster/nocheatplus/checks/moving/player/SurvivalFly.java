@@ -2506,13 +2506,11 @@ public class SurvivalFly extends Check {
         ////////////////////////////////////////////////////////////////////////////
         // Calculate the offset: check for velocity and workarounds on violations // 
         ////////////////////////////////////////////////////////////////////////////
+        final double hiddenThreshold = pData.getClientVersion().isLowerThan(ClientVersion.V_1_18_2) ? Magic.Minecraft_minMoveSqDistance_legacy : Magic.Minecraft_minMoveSqDist_modern;
         if (yTheoreticalDistance != null) {
-            //Assume hidden still a thing after 1.18.2
-            //final double hiddenThreshold = pData.getClientVersion().isLowerThan(ClientVersion.V_1_18_2) ? Magic.Minecraft_minMoveSqDistance_legacy : Magic.Minecraft_minMoveSqDist_modern;
-            final double hiddenThreshold = pData.getClientVersion().isLowerThan(ClientVersion.V_1_18_2) ? Magic.Minecraft_minMoveSqDistance_legacy : 0.0;
             if (thisMove.hDistance < hiddenThreshold) {
                 for (int i = 0; i < yTheoreticalDistance.length; i++) {
-                    if (yTheoreticalDistance[i] < hiddenThreshold && !collideLiquidY[i]) {
+                    if (Math.abs(yTheoreticalDistance[i]) < hiddenThreshold && !collideLiquidY[i]) {
                         thisMove.hiddenYDistanceIndex = i;
                         break;
                     }
@@ -2542,6 +2540,17 @@ public class SurvivalFly extends Check {
                     found = true;
                     tags.add("v_hidden");
                 }
+            }
+        }
+        else if (thisMove.hDistance < hiddenThreshold && Math.abs(thisMove.yAllowedDistance) < hiddenThreshold && !thisMove.collideY
+                 && !MathUtil.isOffsetWithinPredictionEpsilon(thisMove.yDistance, thisMove.yAllowedDistance)) {
+            final double[] result = HiddenMotionReconstructor.findBestHiddenTickExplanation(thisMove.yAllowedDistance, player, data, cData, pData, from, to, attributeAccess.getHandle().getJumpGainMultiplier(player), 
+                                                                                            verticalLiquidPushComponent, onGround, thisMove.yAllowedDistance);
+            final double withHiddenTicks = thisMove.yAllowedDistance + result[0];
+            if (MathUtil.isOffsetWithinPredictionEpsilon(thisMove.yDistance, withHiddenTicks)) {
+                thisMove.yAllowedDistance = thisMove.yDistanceBeforeCollide = withHiddenTicks;
+                thisMove.ySimulatedMomentum = result[0];
+                tags.add("v_hidden");
             }
         }
         /* Expected difference from current to allowed */
