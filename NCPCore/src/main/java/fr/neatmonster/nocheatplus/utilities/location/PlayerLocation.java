@@ -135,12 +135,18 @@ public class PlayerLocation extends RichEntityLocation {
                 // The player is moved by 1.2 blocks from the ground the instant they release the trident
                 // This is NOT velocity, but a direct move of the player’s position upward, ignoring physics (the travel function isn't called), almost like a teleport offset.
                 // Because the move function is called, this offset is collision-aware.
-                Vector allowedVerticalMove = collide(new Vector(0.0, Magic.RIPTIDE_ON_GROUND_MOVE, 0.0), true, getBoundingBox());
-                return new Vector(x, y + allowedVerticalMove.getY(), z);
+                return new Vector(x, y + getRiptideGroundLift(), z);
             }
             return new Vector(x, y, z);
         }
         return new Vector();
+    }
+
+    /**
+     * @return the collision-aware upward offset applied by a riptide launch from ground
+     */
+    public double getRiptideGroundLift() {
+        return collide(new Vector(0.0, Magic.RIPTIDE_ON_GROUND_MOVE, 0.0), true, getBoundingBox()).getY();
     }
     
     /**

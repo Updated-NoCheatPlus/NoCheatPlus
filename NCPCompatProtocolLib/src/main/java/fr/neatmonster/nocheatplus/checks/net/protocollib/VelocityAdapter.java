@@ -36,8 +36,10 @@ import fr.neatmonster.nocheatplus.checks.CheckType;
 import fr.neatmonster.nocheatplus.checks.moving.MovingConfig;
 import fr.neatmonster.nocheatplus.checks.moving.MovingData;
 import fr.neatmonster.nocheatplus.checks.moving.velocity.VelocityFlags;
+import fr.neatmonster.nocheatplus.compat.versions.ClientVersion;
 import fr.neatmonster.nocheatplus.players.DataManager;
 import fr.neatmonster.nocheatplus.players.IPlayerData;
+import fr.neatmonster.nocheatplus.utilities.moving.Magic;
 
 /**
  * Adapter for handling velocity related packet
@@ -106,8 +108,10 @@ public class VelocityAdapter extends BaseAdapter {
         if (id == null || id != player.getEntityId()) return;
         final IPlayerData pData = DataManager.getPlayerData(player);
         if (!pData.isCheckActive(CheckType.MOVING, player)) return;
-        final Vector vec = packet.getVectors().readSafely(0);
-        if (vec == null || vec.getX() == 0.0 && vec.getY() == 0.0 && vec.getZ() == 0.0) return;
+        Vector vec = packet.getVectors().readSafely(0);
+        if (vec == null) return;
+        vec = toClientPrecision(pData.getClientVersion(), vec);
+        if (vec.getX() == 0.0 && vec.getY() == 0.0 && vec.getZ() == 0.0) return;
         final MovingData data = pData.getGenericInstance(MovingData.class);
         final MovingConfig cc = pData.getGenericInstance(MovingConfig.class);
         data.addVelocity(player, cc, vec.getX(), vec.getY(), vec.getZ(), VelocityFlags.ORIGIN_EXPLOSION | VelocityFlags.ADDITIVE);
@@ -123,17 +127,35 @@ public class VelocityAdapter extends BaseAdapter {
         if (id != player.getEntityId() || !pData.isCheckActive(CheckType.MOVING, player)) return;
         final MovingData data = pData.getGenericInstance(MovingData.class);
         final MovingConfig cc = pData.getGenericInstance(MovingConfig.class);
+        Vector vec;
         if (ints.size() == 4) {
-            final Double velX = ints.read(1) / 8000D;
-            final Double velY = ints.read(2) / 8000D;
-            final Double velZ = ints.read(3) / 8000D;
-            data.addVelocity(player, cc, velX, velY, velZ);
+            vec = new Vector(ints.read(1) / 8000D, ints.read(2) / 8000D, ints.read(3) / 8000D);
         } else {
-            final Vector vec = packet.getVectors().readSafely(0);
-            if (vec != null) {
-                data.addVelocity(player, cc, vec.getX(), vec.getY(), vec.getZ());
-            }
+            vec = packet.getVectors().readSafely(0);
+            if (vec == null) return;
         }
+        final ClientVersion version = pData.getClientVersion();
+        vec = toClientPrecision(version, vec);
+        // The motion is set before aiStep, which drops a negligible vertical component.
+        if (version != null && version != ClientVersion.UNKNOWN) {
+            final double negligible = version.isAtLeast(ClientVersion.V_1_9) ? Magic.NEGLIGIBLE_SPEED_THRESHOLD : Magic.NEGLIGIBLE_SPEED_THRESHOLD_LEGACY;
+            if (Math.abs(vec.getY()) < negligible) vec.setY(0.0);
+        }
+        data.addVelocity(player, cc, vec.getX(), vec.getY(), vec.getZ());
+    }
+
+    /** 1.21.9+ clients receive motion as LpVec3: 15 bits per axis, scaled by the ceiling of the largest component. */
+    private static Vector toClientPrecision(final ClientVersion version, final Vector vec) {
+        if (version == null || !version.isAtLeast(ClientVersion.V_1_21_9)) return vec;
+        final double max = Math.max(Math.abs(vec.getX()), Math.max(Math.abs(vec.getY()), Math.abs(vec.getZ())));
+        if (max < 3.051944088384301E-5) return new Vector();
+        final double scale = Math.ceil(max);
+        return new Vector(lpRoundTrip(vec.getX() / scale) * scale, lpRoundTrip(vec.getY() / scale) * scale, lpRoundTrip(vec.getZ() / scale) * scale);
+    }
+
+    private static double lpRoundTrip(final double value) {
+        final long packed = Math.round((value * 0.5 + 0.5) * 32766.0);
+        return Math.min(packed & 32767L, 32766L) * 2.0 / 32766.0 - 1.0;
     }
 
     private void handleExplosionPacket(PacketEvent event) {

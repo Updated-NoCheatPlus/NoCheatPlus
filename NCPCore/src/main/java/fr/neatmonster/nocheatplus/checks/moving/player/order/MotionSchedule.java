@@ -302,8 +302,7 @@ public final class MotionSchedule {
 
     /**
      * Whether {@link MotionPhaseId#LIQUID_EXIT} may set 0.3 this tick.
-     * The boost ran at the end of the previous tick, and input packets only arrive on change,
-     * so callers pass the current or previous jump state.
+     * The boost ran at the end of the previous tick with that tick's jump, so callers pass the previous jump state.
      *
      * @param jumpInput Jump held on the previous tick, or input unknown.
      * @param swimming  Swimming pose.

@@ -193,19 +193,23 @@ public class SurvivalFly extends Check {
 
         data.survivalFlyVelocityPass = false;
         data.survivalFlyVelocityPending = null;
+        //System.out.println(thisMove.yDistance + "==");
 
         //////////////////////////////////////////////////////////
         // Run through the simulation/predictions              ///
         //////////////////////////////////////////////////////////
         double hAllowedDistance, hDistanceAboveLimit;
         double yAllowedDistance, yDistanceAboveLimit;
-        double[] resGlide = processGliding(from, to, pData, data, player, isNormalOrPacketSplitMove, fromOnGround, toOnGround, debug);
+        double[] resGlide = processGliding(from, to, pData, data, player, isNormalOrPacketSplitMove, fromOnGround, toOnGround, debug, false);
         // The tick-end after a position packet still holds the mobs from the push that produced that packet. That packet's position is this move's destination.
         ClientEntityTracker pushTracker = pData.getGenericInstance(ClientEntityTracker.class);
         if (pushTracker != null) {
             pushTracker.takePushSample(to.getX(), to.getY(), to.getZ());
         }
-        if (Bridge1_9.isGliding(player)) {
+        boolean glidePhysics = Bridge1_9.isGliding(player);
+        // Lost ground runs only once the server stops gliding; the client may have landed on that edge while still gliding.
+        final boolean unackedGlideFromGround = fromOnGround || thisMove.touchedGroundWorkaround && !thisMove.toLostGround;
+        if (glidePhysics) {
             hAllowedDistance = resGlide[0];
             hDistanceAboveLimit = resGlide[1];
             yAllowedDistance = resGlide[2];
@@ -219,6 +223,21 @@ public class SurvivalFly extends Check {
             final double[] hRes = prepareSpeedEstimation(from, to, pData, player, data, thisMove, lastMove, fromOnGround, toOnGround, debug, isNormalOrPacketSplitMove, false, false);
             hAllowedDistance = hRes[0];
             hDistanceAboveLimit = hRes[1];
+            //System.out.println(thisMove.yDistance + " == " + vRes[0] + " " + vRes[1] + " | " + thisMove.xDistance + " " + thisMove.zDistance + " " + thisMove.xAllowedDistance + " " + thisMove.zAllowedDistance);
+            // Moves slower than predicted pass too, so a still-gliding client can pass as walking and the next move then seeds from walking.
+            final boolean looseWalk = hDistanceAboveLimit <= 0.0 && yDistanceAboveLimit <= 0.0
+                    && Math.abs(thisMove.hDistance - hAllowedDistance) >= Magic.PREDICTION_EPSILON;
+            if ((hDistanceAboveLimit > 0.0 || yDistanceAboveLimit > 0.0 || looseWalk)
+                && (thisMove.glideStopUnacked || cData.wasGliding)) {
+                final double[] clientGlide = tryUnackedGlide(from, to, pData, data, player, isNormalOrPacketSplitMove, unackedGlideFromGround, toOnGround, debug, looseWalk);
+                if (clientGlide != null) {
+                    hAllowedDistance = clientGlide[0];
+                    hDistanceAboveLimit = clientGlide[1];
+                    yAllowedDistance = clientGlide[2];
+                    yDistanceAboveLimit = clientGlide[3];
+                    glidePhysics = true;
+                }
+            }
         }
         // Pass B: physics failed — retry with queued knockback/explosion at NCP velocity insertion points.
         boolean velocityPassBAttempted = false;
@@ -232,7 +251,7 @@ public class SurvivalFly extends Check {
                 data.survivalFlyVelocityPass = true;
                 data.survivalFlyVelocityPending = velocityPending;
                 thisMove.activeVelocityDebug = velocityPending.formatDebugLine();
-                resGlide = processGliding(from, to, pData, data, player, isNormalOrPacketSplitMove, fromOnGround, toOnGround, debug);
+                resGlide = processGliding(from, to, pData, data, player, isNormalOrPacketSplitMove, fromOnGround, toOnGround, debug, false);
                 if (Bridge1_9.isGliding(player)) {
                     hAllowedDistance = resGlide[0];
                     hDistanceAboveLimit = resGlide[1];
@@ -246,6 +265,17 @@ public class SurvivalFly extends Check {
                     final double[] hRes = prepareSpeedEstimation(from, to, pData, player, data, thisMove, lastMove, fromOnGround, toOnGround, debug, isNormalOrPacketSplitMove, false, false);
                     hAllowedDistance = hRes[0];
                     hDistanceAboveLimit = hRes[1];
+                    if ((hDistanceAboveLimit > 0.0 || yDistanceAboveLimit > 0.0)
+                        && (thisMove.glideStopUnacked || cData.wasGliding)) {
+                        final double[] clientGlide = tryUnackedGlide(from, to, pData, data, player, isNormalOrPacketSplitMove, unackedGlideFromGround, toOnGround, debug, false);
+                        if (clientGlide != null) {
+                            hAllowedDistance = clientGlide[0];
+                            hDistanceAboveLimit = clientGlide[1];
+                            yAllowedDistance = clientGlide[2];
+                            yDistanceAboveLimit = clientGlide[3];
+                            glidePhysics = true;
+                        }
+                    }
                 }
                 data.survivalFlyVelocityPass = false;
                 if (hDistanceAboveLimit <= 0.0 && yDistanceAboveLimit <= 0.0) {
@@ -379,6 +409,11 @@ public class SurvivalFly extends Check {
             // TODO: TEST: Check unused velocity here too. (Should have more efficient process, pre-conditions for checking.)
             UnusedVelocity.checkUnusedVelocity(player, type, data, cc);
         }
+        // The ground riptide lift runs before the client's fluid update, so the next move's medium comes from the raised box.
+        if (thisMove.riptideGroundLift > 0.0 && thisMove.from.inLiquid && !from.isInLiquidRaisedBy(thisMove.riptideGroundLift)) {
+            thisMove.from.inWater = thisMove.from.inLava = thisMove.from.inLiquid = false;
+            data.nextFrictionVertical = Magic.FRICTION_MEDIUM_AIR;
+        }
         // Adjust various data at the end (both h/v).
         data.lastFrictionVertical = data.nextFrictionVertical;
         data.lastFrictionHorizontal = data.nextFrictionHorizontal;
@@ -395,11 +430,11 @@ public class SurvivalFly extends Check {
             data.lastCollidingEntitiesLocations = CollisionUtil.getCollidingEntitiesLocations(player);
         }
         cData.wasSprinting = thisMove.sprinting;
-        cData.wasPressingShift = pData.isShiftKeyPressed();
+        cData.wasPressingShift = isShiftPressed(pData, thisMove);
         cData.wasSlowFalling = thisMove.slowFalling == null
                 ? Double.isFinite(Bridge1_13.getSlowfallingAmplifier(player)) : thisMove.slowFalling;
         cData.wasLevitating = data.lastLevitationLevel > 0.0;
-        cData.wasGliding = Bridge1_9.isGliding(player); 
+        cData.wasGliding = glidePhysics;
         // Log tags added after violation handling.
         if (debug && tags.size() > tagsLength) {
             logPostViolationTags(player);
@@ -522,14 +557,15 @@ public class SurvivalFly extends Check {
      * @return the allowed xyz distances + distances above limit.
      */
     private double[] processGliding(final PlayerLocation from, final PlayerLocation to, final IPlayerData pData, final MovingData data,
-                                    final Player player, boolean isNormalOrPacketSplitMove, final boolean fromOnGround, final boolean toOnGround, final boolean debug) {
+                                    final Player player, boolean isNormalOrPacketSplitMove, final boolean fromOnGround, final boolean toOnGround, final boolean debug,
+                                    final boolean clientOnly) {
         final PlayerMoveData lastMove = data.playerMoves.getFirstPastMove();
         final PlayerMoveData thisMove = data.playerMoves.getCurrentMove();
         final CombinedData cData = pData.getGenericInstance(CombinedData.class);
         double yDistanceAboveLimit = 0.0, hDistanceAboveLimit = 0.0;
         // TODO: What with gliding + rocket boosting + riptiding + bouncing on slimes/beds while riptiding? LMAO
         // Beats me why Mojang keeps letting players perform such ridiculous moves.
-        if (!Bridge1_9.isGliding(player)) {
+        if (!clientOnly && !Bridge1_9.isGliding(player)) {
             // No Gliding, no deal. Drop the rocket count so a later glide does not inherit it.
             data.fireworksBoostDuration = 0;
             return new double[] {thisMove.hDistance, 0.0, thisMove.yDistance, 0.0};
@@ -539,8 +575,58 @@ public class SurvivalFly extends Check {
         thisMove.xAllowedDistance = lastMove.toIsValid ? lastMove.xDistance : 0.0;
         thisMove.yAllowedDistance = lastMove.toIsValid ? lastMove.yDistance : 0.0;
         thisMove.zAllowedDistance = lastMove.toIsValid ? lastMove.zDistance : 0.0;
+        if (lastMove.toIsValid && lastMove.collideY && !from.isOnBouncyBlock()) {
+            // updateEntityMovementAfterFallOn() clears the vertical motion after a vertical collision.
+            thisMove.yAllowedDistance = 0.0;
+        }
+        if (lastMove.toIsValid && !cData.wasGliding) {
+            // A glide tick applies no drag after moving, but the walking/air tick before it did.
+            final double gravity = cData.wasSlowFalling && lastMove.yDistance <= 0.0 ? Math.min(data.lastGravity, Magic.SLOW_FALL_GRAVITY) : data.lastGravity;
+            thisMove.xAllowedDistance *= (double) data.lastInertia;
+            thisMove.yAllowedDistance = (thisMove.yAllowedDistance - gravity) * data.lastFrictionVertical;
+            thisMove.zAllowedDistance *= (double) data.lastInertia;
+        }
         // Reset momentum if collided with something on the previous tick.
         PhysicsEnvelope.doWallCollision(lastMove, thisMove);
+        if (player.getGameMode() != BridgeMisc.GAME_MODE_SPECTATOR) {
+            // pushEntities() runs after travel, so the previous tick's push is part of this glide's start velocity.
+            applyTrackedPush(player, pData, data, from, false);
+            final Vector push = from.doPush(new Vector(thisMove.xAllowedDistance, 0.0, thisMove.zAllowedDistance));
+            thisMove.xAllowedDistance = push.getX();
+            thisMove.zAllowedDistance = push.getZ();
+        }
+        final VelocityApplicator.PendingApplication velocity = data.survivalFlyVelocityPass ? data.survivalFlyVelocityPending : null;
+        if (velocity != null && !velocity.isEmpty()) {
+            // The motion packet is handled before the client tick, so gliding starts from it.
+            final double vx = velocity.horizontal == null ? 0.0 : velocity.horizontal.x;
+            final double vz = velocity.horizontal == null ? 0.0 : velocity.horizontal.z;
+            final double vy = velocity.vertical == null ? 0.0 : velocity.vertical.value;
+            if (velocity.additive) {
+                thisMove.xAllowedDistance += vx;
+                thisMove.yAllowedDistance += vy;
+                thisMove.zAllowedDistance += vz;
+            }
+            else {
+                thisMove.xAllowedDistance = vx;
+                thisMove.yAllowedDistance = vy;
+                thisMove.zAllowedDistance = vz;
+            }
+            tags.add("vel_applied");
+        }
+        if (fromOnGround && thisMove.yDistance > 0.0
+            && (BridgeMisc.isSpaceBarImpulseKnown(player) ? data.input.isSpaceBarPressed() : !toOnGround)) {
+            // The client still glides on ground until it sees the server stop it, and jumps with glide physics meanwhile.
+            final double jump = data.liftOffEnvelope.getJumpGain(data.jumpAmplifier) * attributeAccess.getHandle().getJumpGainMultiplier(player);
+            thisMove.yAllowedDistance = MotionSchedule.forVersion(pData.getClientVersion()).jumpVertical() == JumpVertical.KEEP_IF_HIGHER
+                    ? Math.max(jump, thisMove.yAllowedDistance) : jump;
+            if (thisMove.sprinting) {
+                final int trigver = TrigUtil.convertClientToTrigVersion(pData.getClientVersion());
+                thisMove.xAllowedDistance += (double) (-TrigUtil.sin(to.getYaw() * TrigUtil.toRadians, trigver) * Magic.BUNNYHOP_BOOST);
+                thisMove.zAllowedDistance += (double) (TrigUtil.cos(to.getYaw() * TrigUtil.toRadians, trigver) * Magic.BUNNYHOP_BOOST);
+            }
+            thisMove.isJump = true;
+            tags.add("glide_jump");
+        }
         int fireworkBoosts = fireworkBoosts(player);
         final int fireworkPrev = data.fireworksBoostDuration;
         // Fireworks tick at start of move, "to" has been written to "from"
@@ -622,6 +708,56 @@ public class SurvivalFly extends Check {
             player.sendMessage(ChatColor.YELLOW + "[SurvivalFly] hdistrel: predict=" + StringUtil.fdec6.format(thisMove.hAllowedDistance) + ", actual=" + StringUtil.fdec6.format(thisMove.hDistance) + ", offset=" + StringUtil.fdec6.format(offsetH));
         }
         return new double[]{thisMove.hAllowedDistance, hDistanceAboveLimit, thisMove.yAllowedDistance, yDistanceAboveLimit};
+    }
+
+    /**
+     * The client keeps gliding until it receives the server's glide stop. Retry a failed walking/air move as a glide.
+     *
+     * @param exact also require the horizontal distance to match, for moves the walking/air prediction already let through
+     * @return the {@link #processGliding} result if it explains the move, otherwise null with the walking/air state restored
+     */
+    private double[] tryUnackedGlide(final PlayerLocation from, final PlayerLocation to, final IPlayerData pData, final MovingData data,
+                                     final Player player, final boolean isNormalOrPacketSplitMove, final boolean fromOnGround, final boolean toOnGround, final boolean debug,
+                                     final boolean exact) {
+        final PlayerMoveData thisMove = data.playerMoves.getCurrentMove();
+        final double x = thisMove.xAllowedDistance, y = thisMove.yAllowedDistance, z = thisMove.zAllowedDistance, h = thisMove.hAllowedDistance;
+        final boolean cX = thisMove.collideX, cY = thisMove.collideY, cZ = thisMove.collideZ, cH = thisMove.collidesHorizontally;
+        final boolean isJump = thisMove.isJump;
+        final AlmostBoolean tridentRelease = thisMove.tridentRelease;
+        final int fireworks = data.fireworksBoostDuration;
+        final int tagsLength = tags.size();
+        final double[] res = processGliding(from, to, pData, data, player, isNormalOrPacketSplitMove, fromOnGround, toOnGround, debug, true);
+        if (res[1] <= 0.0 && res[3] <= 0.0 && (!exact || Math.abs(thisMove.hDistance - res[0]) < Magic.PREDICTION_EPSILON)) {
+            // Nothing from the failed walking/air attempt may seed the next move.
+            thisMove.yDistanceBeforeCollide = thisMove.yAllowedDistance;
+            thisMove.xSimulatedMomentum = thisMove.ySimulatedMomentum = thisMove.zSimulatedMomentum = 0.0;
+            thisMove.hiddenDistanceIndex = thisMove.hiddenYDistanceIndex = -1;
+            thisMove.possibleStopMotion = false;
+            thisMove.isSneakingOnEdge = thisMove.edgeAxisClamped = false;
+            thisMove.motionX = thisMove.xDistance;
+            thisMove.motionZ = thisMove.zDistance;
+            thisMove.bunnyHop = false;
+            tags.remove("bunnyhop");
+            tags.remove("vdistrel");
+            tags.remove("hdistrel");
+            tags.add("glide_unacked");
+            return res;
+        }
+        while (tags.size() > tagsLength) {
+            tags.remove(tags.size() - 1);
+        }
+        thisMove.xAllowedDistance = x;
+        thisMove.yAllowedDistance = y;
+        thisMove.zAllowedDistance = z;
+        thisMove.hAllowedDistance = h;
+        thisMove.collideX = cX;
+        thisMove.collideY = cY;
+        thisMove.collideZ = cZ;
+        thisMove.collidesHorizontally = cH;
+        thisMove.isJump = isJump;
+        thisMove.tridentRelease = tridentRelease;
+        data.fireworksBoostDuration = fireworks;
+        return null;
     }
 
     /**
@@ -731,12 +867,9 @@ public class SurvivalFly extends Check {
         return offV + offH;
     }
 
-    /** Console and chat, for the entity-push comparison with the client. */
+    /** Console for the entity-push comparison with the client. */
     private static void cmp(final Player player, final String line) {
-        //System.out.println(line);
-        if (player != null) {
-            player.sendMessage(ChatColor.AQUA + line);
-        }
+        System.out.println(line);
     }
     
     /**
@@ -1798,7 +1931,7 @@ public class SurvivalFly extends Check {
             PhysicsEnvelope.doWallCollision(lastMove, thisMove);
             break;
         case SLIME_STEP:
-            if (from.isOnSlimeBlock() && thisMove.hasClientFromOnGround && thisMove.clientFromOnGround && Math.abs(thisMove.motionYAtStepOn) < 0.1 && !pData.isShiftKeyPressed()) {
+            if (from.isOnSlimeBlock() && thisMove.hasClientFromOnGround && thisMove.clientFromOnGround && Math.abs(thisMove.motionYAtStepOn) < 0.1 && !isShiftPressed(pData, thisMove)) {
                 double slimeStepMul = 0.4 + Math.abs(thisMove.motionYAtStepOn) * 0.2;
                 thisMove.xAllowedDistance *= slimeStepMul;
                 thisMove.zAllowedDistance *= slimeStepMul;
@@ -1824,6 +1957,10 @@ public class SurvivalFly extends Check {
             thisMove.zAllowedDistance *= (double) data.nextBlockSpeedMultiplier;
             break;
         case MEDIUM_GRAVITY_FRICTION:
+            if (pData.getGenericInstance(CombinedData.class).wasGliding) {
+                // The previous tick glided: its drag was applied before moving.
+                break;
+            }
             // Riptide at the start of the tick uses next-tick friction when the release was not split into two updates.
             boolean newFriction = false;
             if (lastMove.tridentRelease.decide() && lastMove.toIsValid) {
@@ -1907,7 +2044,7 @@ public class SurvivalFly extends Check {
         switch (id) {
         case SLIME_BOUNCE:
             // Pressing space on a bouncy block overrides the bounce. That case returns from the jump envelope above.
-            if (!pData.isShiftKeyPressed() && lastMove.collideY) {
+            if (!isShiftPressed(pData, thisMove) && lastMove.collideY) {
                 final boolean onSlime = from.isOnSlimeBlock();
                 if (yTheoreticalDistance != null) {
                     boolean bounceUp = false;
@@ -1954,7 +2091,11 @@ public class SurvivalFly extends Check {
             break;
         case MEDIUM_GRAVITY_FRICTION:
             data.nextGravity = attributeAccess.getHandle().getGravity(player);
-            if (lastMove.from.inWater) {
+            if (cData.wasGliding) {
+                // The previous tick glided: its gravity and drag were applied before moving.
+                tags.add("v_glide_exit");
+            }
+            else if (lastMove.from.inWater) {
                 if (lastMove.collidesHorizontally && lastMove.from.onClimbable && pData.getClientVersion().isAtLeast(ClientVersion.V_1_14)) {
                     if (schedule.areBlockEffectsAfterFriction()) thisMove.motionYAtStepOn = 0.2;
                     configYAllowedDistance(thisMove, yTheoreticalDistance, 0.2, Operation.SET);
@@ -2041,7 +2182,7 @@ public class SurvivalFly extends Check {
             break;
         case LIQUID_EXIT:
             if (lastMove.from.inWater && lastMove.collidesHorizontally
-                && schedule.allowsLiquidExit(!BridgeMisc.isSpaceBarImpulseKnown(player) || data.input.isSpaceBarPressed() || data.input.wasSpaceBarPressed(), 
+                && schedule.allowsLiquidExit(!BridgeMisc.isSpaceBarImpulseKnown(player) || data.input.wasSpaceBarPressed(), 
                                              Bridge1_13.isSwimming(player))) {
                 if (yTheoreticalDistance != null) {
                     for (int i = 0; i < yTheoreticalDistance.length; i++) {
@@ -2059,6 +2200,7 @@ public class SurvivalFly extends Check {
             if (thisMove.tridentRelease.decideOptimistically()) {
                 thisMove.tridentRelease = AlmostBoolean.YES;
                 final Vector riptideVelocity = to.getRiptideVelocity(onGround);
+                if (onGround) thisMove.riptideGroundLift = from.getRiptideGroundLift();
                 final double fric = getLastYGroundRiptide(from, lastMove, data, cData);
                 if (fric != 0.0) {
                     configYAllowedDistance(thisMove, yTheoreticalDistance, riptideVelocity.getY() + fric, Operation.SET);
@@ -2137,7 +2279,7 @@ public class SurvivalFly extends Check {
                 if (yTheoreticalDistance != null) {
                     for (int i = 0; i < yTheoreticalDistance.length; i++) {
                         yTheoreticalDistance[i] = Math.max(yTheoreticalDistance[i], -Magic.CLIMBABLE_MAX_SPEED);
-                        if (yTheoreticalDistance[i] < 0.0 && pData.isShiftKeyPressed() && from.getEntity() instanceof Player
+                        if (yTheoreticalDistance[i] < 0.0 && isShiftPressed(pData, thisMove) && from.getEntity() instanceof Player
                             && (theseFlags & BlockFlags.F_SCAFFOLDING) == 0 && pData.getClientVersion().isAtLeast(ClientVersion.V_1_14)) {
                             yTheoreticalDistance[i] = 0.0;
                         }
@@ -2145,7 +2287,7 @@ public class SurvivalFly extends Check {
                 } 
                 else {
                     thisMove.yAllowedDistance = Math.max(thisMove.yAllowedDistance, -Magic.CLIMBABLE_MAX_SPEED);
-                    if (thisMove.yAllowedDistance < 0.0 && pData.isShiftKeyPressed() && from.getEntity() instanceof Player
+                    if (thisMove.yAllowedDistance < 0.0 && isShiftPressed(pData, thisMove) && from.getEntity() instanceof Player
                         && (theseFlags & BlockFlags.F_SCAFFOLDING) == 0 && pData.getClientVersion().isAtLeast(ClientVersion.V_1_14)) {
                         thisMove.yAllowedDistance = 0.0;
                     }
@@ -2222,7 +2364,8 @@ public class SurvivalFly extends Check {
         data.nextStuckInBlockVertical = data.lastStuckInBlockVertical;
     }
 
-    private static boolean isShiftPressed(final IPlayerData pData, final PlayerMoveData move) {
+    /** Shift for this move's packet. {@link IPlayerData#isShiftKeyPressed()} already holds the newest packet during split moves. */
+    static boolean isShiftPressed(final IPlayerData pData, final PlayerMoveData move) {
         return move.packetShift == null ? pData.isShiftKeyPressed() : move.packetShift;
     }
 
@@ -2534,7 +2677,8 @@ public class SurvivalFly extends Check {
                                                                                                 verticalLiquidPushComponent, onGround, yTheoreticalDistance[thisMove.hiddenYDistanceIndex]);
                 yTheoreticalDistance[thisMove.hiddenYDistanceIndex] += result[0];
                 if (MathUtil.isOffsetWithinPredictionEpsilon(thisMove.yDistance, yTheoreticalDistance[thisMove.hiddenYDistanceIndex])) {
-                    thisMove.yAllowedDistance = yTheoreticalDistance[thisMove.hiddenYDistanceIndex];
+                    // Within half a block of a bouncy block the next move seeds from yDistanceBeforeCollide, not yDistance.
+                    thisMove.yAllowedDistance = thisMove.yDistanceBeforeCollide = yTheoreticalDistance[thisMove.hiddenYDistanceIndex];
                     thisMove.collideY = collideLiquidY[thisMove.hiddenYDistanceIndex];
                     thisMove.ySimulatedMomentum = result[0];
                     found = true;

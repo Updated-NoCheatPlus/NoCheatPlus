@@ -127,6 +127,8 @@ public class NetData extends ACheckData {
     private Boolean slowFalling;
     private final NavigableMap<Integer, Boolean> pendingSlowFalling = new TreeMap<>();
     private final NavigableMap<Integer, Double> pendingLevitationLevels = new TreeMap<>();
+    /** Transaction confirming the latest server-side glide stop, 0 once the client has seen it. */
+    private int glideStopTransaction;
 
     private double jumpAmplifier = Double.NaN;
     private final NavigableMap<Integer, Double> pendingJumpAmplifiers = new TreeMap<>();
@@ -288,6 +290,7 @@ public class NetData extends ACheckData {
         packetData.setPreviousTickShift(lastTickInput == null ? null : lastTickInput.shift);
         packetData.setLevitationLevel(levitationLevel);
         packetData.slowFalling = slowFalling;
+        packetData.glideStopUnacked = glideStopTransaction != 0;
         packetData.setJumpAmplifier(jumpAmplifier, jumpAmplifierCandidates);
         packetData.setSequence(++maxSequence);
         flyingQueue.addFirst(packetData);
@@ -349,6 +352,35 @@ public class NetData extends ACheckData {
             if (pendingSlowFalling.containsKey(sequence)) {
                 slowFalling = pendingSlowFalling.get(sequence);
                 pendingSlowFalling.headMap(sequence, true).clear();
+            }
+        }
+        finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * The server stopped gliding. Packets already queued and packets arriving
+     * before {@code sequence} is answered were sent by a client still gliding.
+     */
+    public void queueGlideStop(final int sequence) {
+        lock.lock();
+        try {
+            glideStopTransaction = sequence;
+            for (final DataPacketFlying packet : flyingQueue) {
+                packet.glideStopUnacked = true;
+            }
+        }
+        finally {
+            lock.unlock();
+        }
+    }
+
+    public void acknowledgeGlideStop(final int sequence) {
+        lock.lock();
+        try {
+            if (glideStopTransaction == sequence) {
+                glideStopTransaction = 0;
             }
         }
         finally {

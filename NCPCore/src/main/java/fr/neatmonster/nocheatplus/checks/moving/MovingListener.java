@@ -1347,6 +1347,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         thisMove.jumpAmplifier = jumpAmplifier;
         thisMove.levitationLevel = toPacket == null ? Double.NaN : toPacket.getLevitationLevel();
         thisMove.slowFalling = toPacket == null ? null : toPacket.slowFalling;
+        thisMove.glideStopUnacked = toPacket != null && toPacket.glideStopUnacked;
         if (hasPacketJumpAmplifier) {
             thisMove.jumpAmplifierCandidates = toPacket.getJumpAmplifierCandidates();
         }

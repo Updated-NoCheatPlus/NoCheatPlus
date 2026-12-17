@@ -45,6 +45,7 @@ import fr.neatmonster.nocheatplus.NCPAPIProvider;
 import fr.neatmonster.nocheatplus.checks.CheckListener;
 import fr.neatmonster.nocheatplus.checks.CheckType;
 import fr.neatmonster.nocheatplus.checks.net.NetData;
+import fr.neatmonster.nocheatplus.checks.net.transaction.TransactionChannel;
 import fr.neatmonster.nocheatplus.checks.moving.MovingConfig;
 import fr.neatmonster.nocheatplus.checks.moving.MovingData;
 import fr.neatmonster.nocheatplus.checks.moving.model.PlayerMoveData;
@@ -111,6 +112,21 @@ public class CombinedListener extends CheckListener implements JoinLeaveListener
                     if (shouldDenyGlidingStart((Player)event.getEntity(), event.isGliding(), true)) {
                         event.setCancelled(true);
                     }
+                }
+
+                @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
+                public void onGlideStop(final EntityToggleGlideEvent event) {
+                    if (event.isGliding() || !(event.getEntity() instanceof Player) || !TransactionChannel.isHooked()) {
+                        return;
+                    }
+                    final IPlayerData pData = DataManager.getPlayerData((Player) event.getEntity());
+                    final TransactionChannel channel = pData.getGenericInstance(TransactionChannel.class);
+                    final NetData netData = pData.getGenericInstance(NetData.class);
+                    // The flag goes out with the tracker at the end of a server tick. A stop from packet
+                    // handling is only sent at the end of the next tick, after the next ping, so wait for two.
+                    final int confirm = channel.getLastSent() + 2;
+                    netData.queueGlideStop(confirm);
+                    channel.addTask(confirm, () -> netData.acknowledgeGlideStop(confirm));
                 }
             });
         }

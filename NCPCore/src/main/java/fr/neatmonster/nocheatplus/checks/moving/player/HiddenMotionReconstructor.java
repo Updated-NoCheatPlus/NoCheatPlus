@@ -171,7 +171,7 @@ public class HiddenMotionReconstructor {
             final IPlayerData pData, final double baseX, final double baseZ) {
         double x = baseX;
         double z = baseZ;
-        if (from.isOnSlimeBlock() && thisMove.hasClientFromOnGround && thisMove.clientFromOnGround && Math.abs(thisMove.motionYAtStepOn) < 0.1 && !pData.isShiftKeyPressed()) {
+        if (from.isOnSlimeBlock() && thisMove.hasClientFromOnGround && thisMove.clientFromOnGround && Math.abs(thisMove.motionYAtStepOn) < 0.1 && !SurvivalFly.isShiftPressed(pData, thisMove)) {
             final double slimeMul = 0.4 + Math.abs(thisMove.motionYAtStepOn) * 0.2;
             x *= slimeMul;
             z *= slimeMul;
@@ -206,7 +206,7 @@ public class HiddenMotionReconstructor {
             final PlayerMoveData thisMove, final MovingData data, final IPlayerData pData) {
         switch (id) {
         case SLIME_STEP:
-            if (from.isOnSlimeBlock() && thisMove.hasClientFromOnGround && thisMove.clientFromOnGround && Math.abs(thisMove.motionYAtStepOn) < 0.1 && !pData.isShiftKeyPressed()) {
+            if (from.isOnSlimeBlock() && thisMove.hasClientFromOnGround && thisMove.clientFromOnGround && Math.abs(thisMove.motionYAtStepOn) < 0.1 && !SurvivalFly.isShiftPressed(pData, thisMove)) {
                 final double slimeMul = 0.4 + Math.abs(thisMove.motionYAtStepOn) * 0.2;
                 hz[0] *= slimeMul;
                 hz[1] *= slimeMul;
@@ -255,7 +255,7 @@ public class HiddenMotionReconstructor {
         switch (id) {
         case SLIME_BOUNCE:
             // Only a tick that landed bounces. The search doesn't collide, so only the first hidden tick can have landed.
-            if (depthIndex == 0 && !pData.isShiftKeyPressed() && yBox[0] < 0.0 && from.isOnBouncyBlock() 
+            if (depthIndex == 0 && !SurvivalFly.isShiftPressed(pData, data.playerMoves.getCurrentMove()) && yBox[0] < 0.0 && from.isOnBouncyBlock() 
                 && data.playerMoves.getCurrentMove().collideY) {
                 yBox[0] = PhysicsEnvelope.getBounceSpeed(pData, from.isOnSlimeBlock(), yBox[0], incomingY, data.lastGravity);
             }
@@ -327,7 +327,7 @@ public class HiddenMotionReconstructor {
             }
             break;
         case DESCEND_IN_WATER:
-            if (pData.isShiftKeyPressed() && from.isInWater()) {
+            if (SurvivalFly.isShiftPressed(pData, data.playerMoves.getCurrentMove()) && from.isInWater()) {
                 yBox[0] -= Magic.LIQUID_SPEED_GAIN;
             }
             break;
@@ -365,7 +365,7 @@ public class HiddenMotionReconstructor {
             if (!from.isInLiquid() && from.isOnClimbable() && from.canClimbUp(data.liftOffEnvelope.getMaxJumpHeight(data.jumpAmplifier))) {
                 yBox[0] = Math.max(yBox[0], -Magic.CLIMBABLE_MAX_SPEED);
                 final long theseFlags = BlockFlags.getBlockFlags(from.getBlockType());
-                if (yBox[0] < 0.0 && pData.isShiftKeyPressed()
+                if (yBox[0] < 0.0 && SurvivalFly.isShiftPressed(pData, data.playerMoves.getCurrentMove())
                     && (theseFlags & BlockFlags.F_SCAFFOLDING) == 0
                     && pData.getClientVersion().isAtLeast(ClientVersion.V_1_14)) {
                     yBox[0] = 0.0;
@@ -716,7 +716,8 @@ public class HiddenMotionReconstructor {
 
     private static void applyMaybeBackOffFromEdge(final PlayerLocation from, final IPlayerData pData, final boolean flying,
             final double yBeforeCollide, final double[] horizontal) {
-        if (!flying && pData.isShiftKeyPressed() && from.isAboveGround() && yBeforeCollide <= 0.0) {
+        if (!flying && SurvivalFly.isShiftPressed(pData, pData.getGenericInstance(MovingData.class).playerMoves.getCurrentMove()) 
+            && from.isAboveGround() && yBeforeCollide <= 0.0) {
             final Vector backOff = from.maybeBackOffFromEdge(new Vector(horizontal[0], yBeforeCollide, horizontal[1]));
             horizontal[0] = backOff.getX();
             horizontal[1] = backOff.getZ();

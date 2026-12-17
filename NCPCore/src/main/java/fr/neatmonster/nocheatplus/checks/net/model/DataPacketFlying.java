@@ -53,6 +53,8 @@ public class DataPacketFlying extends DataLocation {
     private boolean countedForMorePackets;
     private double levitationLevel = Double.NaN;
     public Boolean slowFalling;
+    /** The server stopped gliding and the client had not confirmed it when this packet arrived. */
+    public boolean glideStopUnacked;
 
     public double getLevitationLevel() {
         return levitationLevel;

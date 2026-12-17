@@ -39,6 +39,9 @@ public class PlayerMoveData extends MoveData {
     /** Jump Boost level at this segment, before accounting for the current jump phase. */
     public double levitationLevel = Double.NaN;
     public Boolean slowFalling;
+
+    /** The client may still glide: the server stopped gliding, but the client had not confirmed it yet. */
+    public boolean glideStopUnacked;
     public double jumpAmplifier = Double.NaN;
     public List<Double> jumpAmplifierCandidates = Collections.emptyList();
 
@@ -84,6 +87,9 @@ public class PlayerMoveData extends MoveData {
      * 
      */
     public AlmostBoolean tridentRelease;
+
+    /** Upward offset of a riptide launched from ground within this move, 0.0 if none. */
+    public double riptideGroundLift;
     
     /**
      * The distance covered by a move from the setback point to the to.getY() point.
@@ -365,6 +371,7 @@ public class PlayerMoveData extends MoveData {
         previousTickShift = null;
         levitationLevel = Double.NaN;
         slowFalling = null;
+        glideStopUnacked = false;
         jumpAmplifier = Double.NaN;
         jumpAmplifierCandidates = Collections.emptyList();
         // Properties of the player.
@@ -414,6 +421,7 @@ public class PlayerMoveData extends MoveData {
         yDistanceBeforeCollide = 0.0;
         hasImpulse = AlmostBoolean.NO;
         tridentRelease = AlmostBoolean.NO;
+        riptideGroundLift = 0.0;
         // Super class last, because it'll set valid to true in the end.
         super.resetBase();
     }

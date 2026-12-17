@@ -86,6 +86,8 @@ public class TrigUtil {
     public static float sin(double value, int version) 
     {
         switch (version) {
+            // 26.4: rounds to the nearest entry and mirrors negative angles.
+            case 3: return value >= 0.0 ? SIN2[(int)((long)(value * SIN_SCALE2 + 0.5) & 65535L)] : -SIN2[(int)((long)(-value * SIN_SCALE2 + 0.5) & 65535L)];
             case 2: return SIN2[(int)((long)(value * SIN_SCALE2) & 65535L)];
             default: return SIN[(int)(value * SIN_SCALE) & '\uffff'];
         }
@@ -99,6 +101,7 @@ public class TrigUtil {
     public static float cos(double value, int version) 
     {
         switch (version) {
+            case 3: return SIN2[(int)((long)(Math.abs(value) * SIN_SCALE2 + 16384.0 + 0.5) & 65535L)];
             case 2: return SIN2[(int)((long)(value * SIN_SCALE2 + 16384.0) & 65535L)];
             default: return SIN[(int)(value * SIN_SCALE + 16384.0F) & '\uffff'];
         }
@@ -136,6 +139,7 @@ public class TrigUtil {
     }
 
     public static int convertClientToTrigVersion(ClientVersion version) {
+        if (version.isAtLeast(ClientVersion.V_26_4)) return 3;
         if (version.isAtLeast(ClientVersion.V_1_21_5)) return 2;
         return 1;
     }

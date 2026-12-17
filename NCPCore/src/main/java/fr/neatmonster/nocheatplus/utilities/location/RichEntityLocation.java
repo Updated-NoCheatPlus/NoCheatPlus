@@ -31,6 +31,8 @@ import fr.neatmonster.nocheatplus.checks.moving.MovingData;
 import fr.neatmonster.nocheatplus.checks.moving.envelope.workaround.LostGround;
 import fr.neatmonster.nocheatplus.checks.moving.model.PlayerMoveData;
 import fr.neatmonster.nocheatplus.checks.moving.model.VehicleMoveData;
+import fr.neatmonster.nocheatplus.checks.net.entity.ClientEntity;
+import fr.neatmonster.nocheatplus.checks.net.entity.ClientEntityTracker;
 import fr.neatmonster.nocheatplus.compat.BridgeMisc;
 import fr.neatmonster.nocheatplus.compat.MCAccess;
 import fr.neatmonster.nocheatplus.compat.versions.GenericVersion;
@@ -610,20 +612,24 @@ public class RichEntityLocation extends RichBoundsLocation {
         }
         // Clone or create the AABB
         double[] tAABB = AABB == null ? AxisAlignedBBUtils.createBoundingBoxFor(entity) : AABB.clone();
-        List<double[]> collisionBoxes = new ArrayList<>();
+        /* 
+          Players can step blocks up to 0.6 or 0.5, depending on the client version (if older than 1.8). Boats cannot step. All other vehicles can step a whole block up.
+           TODO: Make attributes accessible to entities as well.
+         */
+        double allowedStepHeight = entity instanceof Player ? attributeAccess.getHandle().getMaxStepUp((Player) entity) : entity instanceof Boat ? 0.0 : 1.0;
+        final double[] movedAABB = AxisAlignedBBUtils.expandTowards(tAABB, wantedInput.getX(), wantedInput.getY(), wantedInput.getZ());
+        // Entity shapes are gathered once, over the step height too, and reused for stepping.
+        final List<double[]> entityBoxes = new ArrayList<>();
+        addEntityCollisionBoxes(AxisAlignedBBUtils.expandTowards(movedAABB, 0.0, allowedStepHeight, 0.0), entityBoxes);
+        List<double[]> collisionBoxes = new ArrayList<>(entityBoxes);
         // Populate the list.
-        CollisionUtil.getCollisionBoxes(blockCache, entity, AxisAlignedBBUtils.expandTowards(tAABB, wantedInput.getX(), wantedInput.getY(), wantedInput.getZ()), collisionBoxes, false);
+        CollisionUtil.getCollisionBoxes(blockCache, entity, movedAABB, collisionBoxes, false);
         // Compute initial collisions
         Vector allowedMovement = wantedInput.lengthSquared() == 0.0 ? wantedInput : CollisionUtil.collideBoundingBox(wantedInput, tAABB, collisionBoxes);
         boolean collideX = wantedInput.getX() != allowedMovement.getX();
         boolean collideY = wantedInput.getY() != allowedMovement.getY();
         boolean collideZ = wantedInput.getZ() != allowedMovement.getZ();
         boolean touchGround = onGround || collideY && wantedInput.getY() < 0.0; // Already on ground. Or this downward movement would result in the player touching the ground.
-        /* 
-          Players can step blocks up to 0.6 or 0.5, depending on the client version (if older than 1.8). Boats cannot step. All other vehicles can step a whole block up.
-           TODO: Make attributes accessible to entities as well.
-         */
-        double allowedStepHeight = entity instanceof Player ? attributeAccess.getHandle().getMaxStepUp((Player) entity) : entity instanceof Boat ? 0.0 : 1.0;
         // TODO: This needs optimization badly, because we call this function on every move and for every combination of movement.
         // Entity is on ground, collided with a wall and can actually step upwards: try to make it step up.
         // Messy and quite hard on the eyes, but since we need to account for different versions, this will have to do.
@@ -642,7 +648,7 @@ public class RichEntityLocation extends RichBoundsLocation {
                 }
                 // Collect collision boxes around the newly expanded AABB 
                 // TODO: Instead of redundantly create a new list, maybe just clear collisionBox and re-use that instead? 
-                List<double[]> collisionBoxes_1 = new ArrayList<>();
+                List<double[]> collisionBoxes_1 = new ArrayList<>(entityBoxes);
                 CollisionUtil.getCollisionBoxes(blockCache, entity, stepUpAttemptAABB, collisionBoxes_1, false);
                 // Collect possible step heights based on the surrounding collision boxes.
                 final float[] stepHeights = CollisionUtil.collectCandidateStepUpHeights(groundCollisionAABB, collisionBoxes_1, (float)allowedStepHeight, (float) allowedMovement.getY());
@@ -678,6 +684,32 @@ public class RichEntityLocation extends RichBoundsLocation {
             }
         }
         return allowedMovement;
+    }
+
+    /**
+     * Boxes of the entities the client collides with ({@code Level.getEntityCollisions()}): boats, shulkers and happy ghasts,
+     * at the positions the client has confirmed. The player's own vehicle is skipped.
+     * 
+     * @param area the search box
+     * @param collisionBoxes receives one AABB per entity
+     */
+    private void addEntityCollisionBoxes(final double[] area, final List<double[]> collisionBoxes) {
+        if (!(entity instanceof Player)) {
+            return;
+        }
+        final IPlayerData pData = DataManager.getPlayerData((Player) entity);
+        final ClientEntityTracker tracker = pData == null ? null : pData.getGenericInstance(ClientEntityTracker.class);
+        if (tracker == null) {
+            return;
+        }
+        final int vehicleId = tracker.getVehicleId();
+        for (final ClientEntity hard : tracker.nearbyHardEntities(area[0] - 1.0E-7, area[1] - 1.0E-7, area[2] - 1.0E-7, area[3] + 1.0E-7, area[4] + 1.0E-7, area[5] + 1.0E-7)) {
+            if (hard.getId() == vehicleId) {
+                continue;
+            }
+            final double half = hard.getWidth() * 0.5;
+            collisionBoxes.add(new double[] {hard.getX() - half, hard.getY(), hard.getZ() - half, hard.getX() + half, hard.getY() + hard.getHeight(), hard.getZ() + half});
+        }
     }
     
     /**

@@ -686,6 +686,37 @@ public class RichBoundsLocation implements IGetBukkitLocation, IGetBlockPosition
     }
 
     /**
+     * The {@link #isInWater()} / {@link #isInLava()} test for this box raised by {@code dy}.
+     * 
+     * @param dy vertical offset applied to the bounding box
+     * @return true, if the raised box touches water or lava
+     */
+    public boolean isInLiquidRaisedBy(final double dy) {
+        final double raisedMinY = minY + dy;
+        final int iMinX = MathUtil.floor(minX + 0.001);
+        final int iMaxX = MathUtil.ceil(maxX - 0.001);
+        final int iMinY = MathUtil.floor(raisedMinY + 0.001);
+        final int iMaxY = MathUtil.ceil(maxY + dy - 0.001);
+        final int iMinZ = MathUtil.floor(minZ + 0.001);
+        final int iMaxZ = MathUtil.ceil(maxZ - 0.001);
+        for (int x = iMinX; x < iMaxX; x++) {
+            for (int y = iMinY; y < iMaxY; y++) {
+                for (int z = iMinZ; z < iMaxZ; z++) {
+                    final double waterHeight = BlockProperties.getLiquidHeightAt(blockCache, x, y, z, BlockFlags.F_WATER, true);
+                    if (waterHeight != 0.0 && y + waterHeight >= raisedMinY + 0.001) {
+                        return true;
+                    }
+                    final double lavaHeight = BlockProperties.getLiquidHeightAt(blockCache, x, y, z, BlockFlags.F_LAVA, true);
+                    if (lavaHeight != 0.0 && y + lavaHeight > raisedMinY + 0.001) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * Checks if the location is in water, using Minecraft most recent collision logic. <br>
      * (Legacy collision methods must be checked for in RichEntityLocation)
      * 
