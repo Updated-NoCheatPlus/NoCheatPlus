@@ -575,9 +575,6 @@ public class RichEntityLocation extends RichBoundsLocation {
         final MovingData data = pData.getGenericInstance(MovingData.class);
         final PlayerMoveData thisMove = data.playerMoves.getCurrentMove();
         final PlayerMoveData lastMove = data.playerMoves.getFirstPastMove();
-        // Un-comment this once x/y/zAllowedDistances is shared with vehicles too in MoveData, and we have a prediction for vehicles.
-        // final VehicleMoveData vehicleMove = data.vehicleMoves.getCurrentMove();
-        // final VehicleMoveData lastVehicleMove = data.vehicleMoves.getFirstPastMove();
         return isUnobstructed(thisMove.xAllowedDistance, yDistance+0.6-lastMove.to.getY()+lastMove.from.getY(), thisMove.zAllowedDistance, isInWater() ? BlockFlags.F_WATER : BlockFlags.F_LAVA);
     }
     

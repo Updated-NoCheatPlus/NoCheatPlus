@@ -560,7 +560,6 @@ public final class EntityPacketReader {
         }
         if (value != null && !loggedUnknownFirework) {
             loggedUnknownFirework = true;
-            System.out.println("firework meta type " + value.getClass().getName() + " value=" + value);
         }
         return null;
     }

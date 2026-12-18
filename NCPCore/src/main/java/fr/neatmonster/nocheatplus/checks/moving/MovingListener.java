@@ -1337,10 +1337,6 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         thisMove.setBackYDistance = pTo.getY() - data.getSetBackY();
         thisMove.tridentRelease = data.consumeTridentReleaseEvent();
         data.applyPendingClientPacketGround(thisMove);
-
-        ////////////////////////////
-        // Potion effect "Jump".  //
-        ////////////////////////////
         final double packetJumpAmplifier = toPacket == null ? Double.NaN : toPacket.getJumpAmplifier();
         final boolean hasPacketJumpAmplifier = !Double.isNaN(packetJumpAmplifier);
         final double jumpAmplifier = hasPacketJumpAmplifier ? packetJumpAmplifier : aux.getJumpAmplifier(player);
@@ -1457,14 +1453,6 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
                 if (useBlockChangeTracker && checkNf && !checkPastStateVerticalPush(player, pFrom, pTo, thisMove, lastMove, tick, debug, data, cc)) {
                     checkPastStateHorizontalPush(player, pFrom, pTo, thisMove, lastMove, tick, debug, data, cc);
                 }
-
-                // Skip checking NoFall for levitation and slowfall
-                if (!Double.isInfinite(Bridge1_13.getSlowfallingAmplifier(player))) {
-                    checkNf = false;
-                }
-                else if (!Double.isInfinite(Bridge1_9.getLevitationAmplifier(player))) {
-                    checkNf = false;
-               }
             }
         }
         // No Sf or Cf check
@@ -1544,8 +1532,7 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         // 2: Then creativefly
         else if (checkCf) {
             if (newTo == null) {
-                newTo = creativeFly.check(player, pFrom, pTo, data, cc, pData, time, tick, useBlockChangeTracker,
-                    toPacket == null ? player.isSprinting() : thisMove.sprinting);
+                newTo = creativeFly.check(player, pFrom, pTo, data, cc, pData, time, tick, useBlockChangeTracker, toPacket == null ? player.isSprinting() : thisMove.sprinting);
                 //if (checkNf) {
                 //    noFall.check(player, pFrom, pTo, previousSetBackY, data, cc, pData);
                 //}

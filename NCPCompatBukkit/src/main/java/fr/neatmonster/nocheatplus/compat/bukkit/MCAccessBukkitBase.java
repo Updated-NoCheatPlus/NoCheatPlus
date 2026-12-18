@@ -143,7 +143,7 @@ public class MCAccessBukkitBase implements MCAccess {
     public String getMCVersion() {
         // Bukkit API. Versions lower than MC 1.13 have their own module.
         // TODO: maybe output something else.
-        return "1.13-1.20"; 
+        return "1.13-26.4"; 
     }
 
     @Override

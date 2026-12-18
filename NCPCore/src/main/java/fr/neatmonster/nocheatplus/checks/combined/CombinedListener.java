@@ -50,7 +50,6 @@ import fr.neatmonster.nocheatplus.checks.moving.MovingConfig;
 import fr.neatmonster.nocheatplus.checks.moving.MovingData;
 import fr.neatmonster.nocheatplus.checks.moving.model.PlayerMoveData;
 import fr.neatmonster.nocheatplus.checks.moving.model.PlayerMoveInfo;
-import fr.neatmonster.nocheatplus.checks.moving.velocity.VelocityFlags;
 import fr.neatmonster.nocheatplus.compat.AlmostBoolean;
 import fr.neatmonster.nocheatplus.compat.Bridge1_13;
 import fr.neatmonster.nocheatplus.compat.Bridge1_9;
@@ -106,9 +105,6 @@ public class CombinedListener extends CheckListener implements JoinLeaveListener
                 // Don't ignore cancelled events here (gliding is client-sided, correct me if I'm wrong).
                 @EventHandler(priority = EventPriority.LOWEST)
                 public void onToggleGlide(final EntityToggleGlideEvent event) {
-                    final IPlayerData pData = DataManager.getPlayerData((Player)event.getEntity());
-                    final MovingData data = pData.getGenericInstance(MovingData.class);
-                    final PlayerMoveData lastMove = data.playerMoves.getFirstPastMove();
                     if (shouldDenyGlidingStart((Player)event.getEntity(), event.isGliding(), true)) {
                         event.setCancelled(true);
                     }
@@ -217,13 +213,8 @@ public class CombinedListener extends CheckListener implements JoinLeaveListener
             final IPlayerData pData = DataManager.getPlayerData(player);
             final MovingData data = pData.getGenericInstance(MovingData.class);
             final boolean res = !MovingUtil.canLiftOffWithElytra(player, info.from, data);
-            final PlayerMoveData lastMove = data.playerMoves.getFirstPastMove();
             info.cleanup();
             aux.returnPlayerMoveInfo(info);
-            // Smoothen the transition by fake using velocity.
-            if (!isToggleGlideEvent && res) {
-                data.addVelocity(player, pData.getGenericInstance(MovingConfig.class), lastMove.xAllowedDistance, lastMove.yAllowedDistance, lastMove.zAllowedDistance, VelocityFlags.FAKED);
-            }
             if (res && pData.isDebugActive(CheckType.MOVING)) {
                 debug(player, "Prevent toggle glide on (cheat prevention, " + (isToggleGlideEvent ? "ToggleGlideEvent)" : "PlayerMoveEvent)"));
             }
@@ -256,11 +247,6 @@ public class CombinedListener extends CheckListener implements JoinLeaveListener
         event.getPlayer().setGliding(false);
         info.cleanup();
         aux.returnPlayerMoveInfo(info);
-        final PlayerMoveData lastMove = data.playerMoves.getFirstPastMove();
-        // Smoothen the transition by fake using velocity.
-        if (!Bridge1_9.hasEntityToggleGlideEvent()) {
-            data.addVelocity(event.getPlayer(), pData.getGenericInstance(MovingConfig.class), lastMove.xAllowedDistance, lastMove.yAllowedDistance, lastMove.zAllowedDistance, VelocityFlags.FAKED);
-        }
         if (pData.isDebugActive(CheckType.MOVING)) {
             debug(event.getPlayer(), "Abort gliding phase.");
         }

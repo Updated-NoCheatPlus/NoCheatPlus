@@ -1489,7 +1489,7 @@ public class BlockProperties {
         // Ground (can stand on).
         for (final Material mat : new Material[]{
             Material.COCOA, 
-            Material.SNOW, // TODO: The first layer of snow is not ground!
+            Material.SNOW,
             Material.LADDER,
             Material.BREWING_STAND,
             BridgeMaterial.get("DIODE_BLOCK_OFF"), 
@@ -1997,7 +1997,6 @@ public class BlockProperties {
         for (Material mat : MaterialUtil.WOOL_BLOCKS) {
             BlockFlags.setFlagsAs(mat, Material.STONE);
             setBlockProps(mat, props);
-            // TODO: Model shears directly somehow (per-block list).
         }
 
         // Fully solid blocks (shape / passable) - simplifies MCAccessBukkit setup, aim at 1.13+.

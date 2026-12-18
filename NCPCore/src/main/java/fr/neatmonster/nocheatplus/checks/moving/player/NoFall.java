@@ -522,8 +522,9 @@ public class NoFall extends Check {
         final double oldNFDist = data.noFallFallDistance;
         // Reset-cond is not touched by yOnGround.
         // TODO: Also handle from and to independently (rather fire twice than wait for next time).
-        final boolean fromReset = from.resetCond;
-        final boolean toReset = to.resetCond;
+        final boolean fromReset = from.resetCond || pFrom.isSlidingDown() || !Double.isInfinite(Bridge1_13.getSlowfallingAmplifier(player)) 
+                                  || !Double.isInfinite(Bridge1_9.getLevitationAmplifier(player));
+        final boolean toReset = to.resetCond || pTo.isSlidingDown();
         final boolean fromOnGround, toOnGround;
         // Adapt yOnGround if necessary (sf uses another setting).
         if (yDiff < 0 && cc.yOnGround < cc.noFallyOnGround) {
