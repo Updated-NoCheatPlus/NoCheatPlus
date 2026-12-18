@@ -962,6 +962,14 @@ public class SurvivalFly extends Check {
         hDistanceAboveLimit = applyEdgeCornerResolvedTolerance(thisMove, hDistanceAboveLimit, cc.survivalFlyStrictHorizontal);
         hDistanceAboveLimit = HiddenMotionReconstructor.applyEdgeSneakBypass(player, pData, data, from, lastMove, thisMove, hDistanceAboveLimit, tags);
         hDistanceAboveLimit = applyNeighborPushSlack(data, hDistanceAboveLimit);
+        if (hDistanceAboveLimit > 0.0 && onGround && BridgeMisc.hasIsFrozen() && player.getFreezeTicks() > 0) {
+            final float friction = data.nextFrictionHorizontal;
+            final double frostStep = 0.05 / player.getMaxFreezeTicks();
+            final double sprint = thisMove.sprinting ? 1.3 : 1.0;
+            final double frictionScale = Magic.DEFAULT_FRICTION_CUBED / (friction * friction * friction);
+            final double frostSlack = 2.0 * frostStep * sprint * frictionScale * data.nextStuckInBlockHorizontal;
+            hDistanceAboveLimit = Math.max(0.0, hDistanceAboveLimit - frostSlack);
+        }
         if (hDistanceAboveLimit > 0.0) {
             tags.add("hdistrel");
             if (debug) {
@@ -2078,7 +2086,11 @@ public class SurvivalFly extends Check {
         case CLIMBABLE_POST_MOVE:
             if (!lastMove.from.inLiquid) {
                 final boolean jumpedOrCollided = lastMove.collidesHorizontally || data.input.wasSpaceBarPressed() && BridgeMisc.isSpaceBarImpulseKnown(player);
-                if (thisMove.from.onClimbable || thisMove.from.touchedPowderSnow && BridgeMisc.canStandOnPowderSnow(player)) {
+                final PlayerMoveData beforeLast = data.playerMoves.getSecondPastMove();
+                final boolean sweptPowderSnow = pData.getClientVersion().isAtLeast(ClientVersion.V_1_21_9)
+                        && lastMove.valid && beforeLast.valid && beforeLast.from.touchedPowderSnow;
+                if (thisMove.from.onClimbable || (thisMove.from.touchedPowderSnow || lastMove.valid && lastMove.from.inPowderSnow || sweptPowderSnow)
+                        && BridgeMisc.canStandOnPowderSnow(player)) {
                     if (jumpedOrCollided) {
                         if (schedule.areBlockEffectsAfterFriction()) thisMove.motionYAtStepOn = 0.2;
                         configYAllowedDistance(thisMove, yTheoreticalDistance, 0.2, Operation.SET);
@@ -2349,7 +2361,7 @@ public class SurvivalFly extends Check {
         }
         // The stored multiplier comes from the block the previous move started in.
         // lastStuck* staying non-1 is not enough: this method writes it forward so the next tick can zero delta.
-        if (!lastMove.from.inWeb && !lastMove.from.inBerryBush && !lastMove.from.inPowderSnow) {
+        if (!lastMove.from.inWeb && !lastMove.from.inBerryBush) {
             return;
         }
         if (!(TrigUtil.lengthSquared(data.lastStuckInBlockHorizontal, data.lastStuckInBlockVertical, data.lastStuckInBlockHorizontal) > 1.0E-7)) {

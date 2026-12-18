@@ -59,6 +59,7 @@ import fr.neatmonster.nocheatplus.utilities.TickTask;
 import fr.neatmonster.nocheatplus.utilities.ds.map.BlockCoord;
 import fr.neatmonster.nocheatplus.utilities.location.PlayerLocation;
 import fr.neatmonster.nocheatplus.utilities.map.BlockFlags;
+import fr.neatmonster.nocheatplus.utilities.map.BlockProperties;
 import fr.neatmonster.nocheatplus.utilities.map.MaterialUtil;
 import fr.neatmonster.nocheatplus.utilities.math.MathUtil;
 
@@ -339,6 +340,10 @@ public class NoFall extends Check {
      * @return Modified damage.
      */
     public static float applyBlockDamageMultiplier(final Player player, final PlayerLocation pLoc, final MovingData data, final IPlayerData pData) {
+        final BlockCoord fallPos = pLoc.getSupportedBlockPos(0.2F);
+        if (BlockProperties.isPowderSnow(pLoc.getBlockType(fallPos.getX(), fallPos.getY(), fallPos.getZ()))) {
+            return 0f;
+        }
         if (isSupportingBlockPresent && pData.isCheckActive(CheckType.MOVING_SURVIVALFLY, player)) {
             // TODO: Without SF, might do set SupportingBlock. Quite tricky, require quick calculation of yDistance if vertically collided, for onGround
             if (pLoc.isSupportedBy(BlockFlags.F_STICKY)) {

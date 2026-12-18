@@ -212,8 +212,12 @@ public class RichEntityLocation extends RichBoundsLocation {
     }
 
     public BlockCoord getSupportedBlockPos() {
+        return getSupportedBlockPos(0.5000001F);
+    }
+
+    public BlockCoord getSupportedBlockPos(final float yBelow) {
         final IPlayerData pData = DataManager.getPlayerDataForEntity(entity, passengerUtil);
-        return SupportingBlockUtils.getOnPos(blockCache, getLocation(), pData == null ? null : pData.getSupportingBlockData(), (float)0.5000001D);
+        return SupportingBlockUtils.getOnPos(blockCache, getLocation(), pData == null ? null : pData.getSupportingBlockData(), yBelow);
     }
 
     /**
