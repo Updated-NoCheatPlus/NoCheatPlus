@@ -2709,6 +2709,26 @@ public class SurvivalFly extends Check {
                 tags.add("v_hidden");
             }
         }
+        // A tick resting on the top plate may have sent no position. Sneaking then
+        // removes that support and the first fall starts with gravity alone.
+        if (yTheoreticalDistance == null && !data.survivalFlyVelocityPass
+                && thisMove.yDistance < 0.0 && !from.isInLiquid() && !cData.wasLevitating
+                && !MathUtil.isOffsetWithinPredictionEpsilon(thisMove.yDistance, thisMove.yAllowedDistance)
+                && MathUtil.isOffsetWithinPredictionEpsilon(from.getY(), Math.rint(from.getY()))
+                && BlockProperties.isScaffolding(from.getBlockTypeBelow())
+                && isShiftPressed(pData, thisMove)) {
+            final double gravity = cData.wasSlowFalling
+                    ? Math.min(data.lastGravity, Magic.SLOW_FALL_GRAVITY) : data.lastGravity;
+            final double fallingFromRest = -gravity * Magic.FRICTION_MEDIUM_AIR;
+            final double clipped = from.collide(new Vector(thisMove.xDistance, fallingFromRest, thisMove.zDistance),
+                    false, from.getBoundingBox()).getY();
+            if (MathUtil.isOffsetWithinPredictionEpsilon(thisMove.yDistance, clipped)) {
+                thisMove.yAllowedDistance = clipped;
+                thisMove.yDistanceBeforeCollide = fallingFromRest;
+                thisMove.collideY = clipped != fallingFromRest;
+                tags.add("v_scaffolding_drop");
+            }
+        }
         /* Expected difference from current to allowed */
         final double offset = thisMove.yDistance - thisMove.yAllowedDistance;
         if (Math.abs(offset) < Magic.PREDICTION_EPSILON) {

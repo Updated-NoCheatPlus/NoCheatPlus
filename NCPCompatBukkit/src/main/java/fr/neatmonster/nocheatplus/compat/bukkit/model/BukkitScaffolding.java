@@ -53,51 +53,31 @@ public class BukkitScaffolding implements BukkitShapeModel {
         0.0, 0.0, 0.875, 0.125, 1.0, 1.0,
         0.875, 0.0, 0.875, 1.0, 1.0, 1.0
     };
-    // Just define ground plate, no need full boxes as Minecraft handle climbable if player within 0.3125 inset to the center, and was handled by NCP somewhere else 
-    private static final double[] BOTTOM_PLATE = new double[] {0.0, 0.0, 0.0, 1.0, 0.125, 1.0};
-    private static final double[] UPPER_PLATE = new double[] {0.0, 0.875, 0.0, 1.0, 1.0, 1.0};
-    private static final double[] ALL_PLATE = new double[] {0.0, 0.875, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.125, 1.0};
-    // (empty box)
-    private static final double[] NO_COLLISION = null;
+    private static final double[] BOTTOM_PLATE = {0.0, 0.0, 0.0, 1.0, 0.125, 1.0};
 
     @Override
     public double[] getShape(BlockCache blockCache, World world, int x, int y, int z) {
         final Block block = world.getBlockAt(x, y, z);
         final BlockData data = block.getBlockData();
-        // If the player is above the block and not sneaking, return the stable full shape.
-        IPlayerData pData = blockCache.getPlayerData();
-        if (data instanceof Scaffolding) {
-            Scaffolding scaff = (Scaffolding) data;
-            if (pData != null) {
-                MovingData mData = pData.getGenericInstance(MovingData.class);
-                boolean hasbottom = false;
-                // If scaffolding has distance != 0 and is bottom, and player is just above or within tolerance return bottom plate collision
-                if (scaff.getDistance() != 0 && scaff.isBottom()) {
-                    hasbottom = true;
-                }
-                // If player was above the block and not sneaking -> stable collision 
-                // Vanilla: return full stable collision only when the entity is above the block AND not descending.
-                // 'isDescending' in vanilla is actually the entity's "isShiftKeyDown" (sneak) flag, not a vertical-velocity test.
-                //System.out.println("scf 1 " + mData.lastY + ">" + (y + 1 - 1e-5) + " " + !pData.isShiftKeyPressed() + " " + y);
-                if (mData.lastY > (y + 1 - 1e-5) // p_56071_.isAbove(Shapes.block(), p_56070_, true)
-                    && !pData.isShiftKeyPressed()) {
-                    return hasbottom ? ALL_PLATE : UPPER_PLATE;
-                }
-                if (hasbottom && mData.lastY > y + 0.125 - 1e-5) {
-                    //System.out.println("scf 2");
-                    return BOTTOM_PLATE;
-                }
-                //System.out.println("scf 3");
-                return NO_COLLISION;
-                // TODO: This should be the VISUAL shape (aka: hitbox), not the COLLISION shape.
-                // We need to distinguish shapes from collision shapes in the API.
-                //  return scaff.isBottom() ? UNSTABLE_SHAPE : STABLE_SHAPE;
-            }
-            // Shortcut Visible haven't set pData...
-            return (scaff.getDistance() != 0 && scaff.isBottom()) ? UNSTABLE_SHAPE : STABLE_SHAPE;
+        if (!(data instanceof Scaffolding)) {
+            return new double[] {0.0, 0.0, 0.0, 1.0, 1.0, 1.0};
         }
-        // Fallback to a full block. Should never happen.
-        return new double[] {0.0, 0.0, 0.0, 1.0, 1.0, 1.0};
+        final Scaffolding scaffolding = (Scaffolding) data;
+        final boolean hasBottom = scaffolding.getDistance() != 0 && scaffolding.isBottom();
+        final IPlayerData pData = blockCache.getPlayerData();
+        if (pData == null) {
+            return hasBottom ? UNSTABLE_SHAPE : STABLE_SHAPE;
+        }
+
+        final double moveStartY = blockCache.getMoveStartY();
+        final boolean hasMoveContext = !Double.isNaN(moveStartY);
+        final double feetY = hasMoveContext ? moveStartY : pData.getGenericInstance(MovingData.class).lastY;
+        final boolean descending = hasMoveContext ? blockCache.isMoveDescending() : pData.isShiftKeyPressed();
+        if (!descending && feetY > y + 1.0 - 1e-5) {
+            return STABLE_SHAPE;
+        }
+        // Vanilla tests the top of the block below before enabling the lower plate.
+        return hasBottom && feetY > y - 1e-5 ? BOTTOM_PLATE : null;
     }
 
     @Override

@@ -25,6 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
+import org.bukkit.Input;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Entity;
@@ -1266,6 +1267,12 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         final PlayerMoveData lastMove = data.playerMoves.getFirstPastMove();
         final int tick = TickTask.getTick();
         // Set up data / caching.
+        final DataPacketInput packetInput = toPacket == null ? null : toPacket.getInput();
+        final Input bukkitInput = packetInput == null && BridgeMisc.isWASDImpulseKnown(player)
+                ? player.getCurrentInput() : null;
+        final boolean descending = packetInput != null ? packetInput.shift
+                : bukkitInput != null ? bukkitInput.isSneak() : pData.isShiftKeyPressed();
+        moveInfo.from.getBlockCache().setMoveCollisionContext(from.getY(), descending);
         data.resetTeleported();
         ////////////////////////////
         // Debug.                 //
@@ -1321,7 +1328,6 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         // Set some data for this move.   //
         ////////////////////////////////////
         thisMove.set(pFrom, pTo);
-        final DataPacketInput packetInput = toPacket == null ? null : toPacket.getInput();
         thisMove.packetShift = packetInput == null ? null : packetInput.shift;
         thisMove.previousTickShift = toPacket == null ? null : toPacket.getPreviousTickShift();
         if (packetInput != null) {
@@ -1329,8 +1335,8 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
                 Boolean.compare(packetInput.forward, packetInput.backward),
                 packetInput.jump, packetInput.shift, packetInput.sprint);
         }
-        else if (BridgeMisc.isWASDImpulseKnown(player)) {
-            data.input.set(player.getCurrentInput());
+        else if (bukkitInput != null) {
+            data.input.set(bukkitInput);
         }
         thisMove.sprinting = toPacket == null ? pData.isSprinting() : toPacket.isSprinting();
         thisMove.multiMoveCount = multiMoveCount;

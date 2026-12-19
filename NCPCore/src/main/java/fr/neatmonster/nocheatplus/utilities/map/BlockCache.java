@@ -271,6 +271,8 @@ public abstract class BlockCache {
     protected int minBlockY = 0;
 
     private IPlayerData pData = null;
+    private double moveStartY = Double.NaN;
+    private boolean moveDescending;
 
     private final BlockCacheNode airNode = new BlockCacheNode(Material.AIR);
     // TODO: setBlockCacheConfig -> set static nodes (rather only by id).
@@ -411,6 +413,7 @@ public abstract class BlockCache {
     public void cleanup() {
         nodeMap.clear();
         pData = null;
+        moveStartY = Double.NaN;
     }
 
     /**
@@ -669,6 +672,26 @@ public abstract class BlockCache {
      */
     public int getMinBlockY() {
         return minBlockY;
+    }
+
+    /**
+     * Set the collision context for one movement segment.
+     */
+    public void setMoveCollisionContext(double startY, boolean descending) {
+        if (moveStartY != startY || moveDescending != descending) {
+            // Cached bounds may depend on the previous segment's position or input.
+            nodeMap.clear();
+        }
+        moveStartY = startY;
+        moveDescending = descending;
+    }
+
+    public double getMoveStartY() {
+        return moveStartY;
+    }
+
+    public boolean isMoveDescending() {
+        return moveDescending;
     }
 
     public void setPlayerData(IPlayerData pData) {
