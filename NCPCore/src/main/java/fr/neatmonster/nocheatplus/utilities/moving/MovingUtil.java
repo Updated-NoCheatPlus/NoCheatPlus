@@ -30,6 +30,7 @@ import fr.neatmonster.nocheatplus.NCPAPIProvider;
 import fr.neatmonster.nocheatplus.checks.CheckType;
 import fr.neatmonster.nocheatplus.checks.moving.MovingConfig;
 import fr.neatmonster.nocheatplus.checks.moving.MovingData;
+import fr.neatmonster.nocheatplus.checks.moving.model.LocationData;
 import fr.neatmonster.nocheatplus.checks.moving.model.MoveData;
 import fr.neatmonster.nocheatplus.checks.moving.model.PlayerMoveData;
 import fr.neatmonster.nocheatplus.checks.moving.player.PlayerSetBackMethod;
@@ -341,8 +342,22 @@ public class MovingUtil {
 
 
     public static void prepareFullCheck(final RichBoundsLocation from, final RichBoundsLocation to, final MoveData thisMove, final double yOnGround) {
-        // Collect block flags.
-        from.collectBlockFlags(yOnGround);
+        prepareFullCheck(from, to, thisMove, yOnGround, null, true);
+    }
+
+    /**
+     * @param previousTo the previous move's destination, when it is valid
+     * @param blocksChanged true when the block tracker is off or saw a change around this move
+     */
+    public static void prepareFullCheck(final RichBoundsLocation from, final RichBoundsLocation to, final MoveData thisMove, final double yOnGround,
+                                        final LocationData previousTo, final boolean blocksChanged) {
+        // Same position and box as the previous destination: the block scan already happened, and blocks have not changed.
+        if (!blocksChanged && canReuseMedium(from, previousTo, yOnGround)) {
+            from.adoptFetchedMedium(previousTo);
+        }
+        else {
+            from.collectBlockFlags(yOnGround);
+        }
         if (from.isSamePos(to)) {
             // TODO: Could consider pTo = pFrom, set pitch / yaw elsewhere.
             // Sets all properties, but only once.
@@ -355,6 +370,21 @@ public class MovingUtil {
 
         // Set basic properties for past move bookkeeping.
         thisMove.setExtraProperties(from, to);
+        from.storeMedium(thisMove.from, yOnGround);
+        to.storeMedium(thisMove.to, yOnGround);
+    }
+
+    private static boolean canReuseMedium(final RichBoundsLocation from, final LocationData previousTo, final double scanYOnGround) {
+        if (previousTo == null || !previousTo.extraPropertiesValid || !previousTo.mediumFetched) {
+            return false;
+        }
+        final String worldName = previousTo.getWorldName();
+        return worldName != null && worldName.equals(from.getWorldName())
+                && previousTo.getX() == from.getX() && previousTo.getY() == from.getY() && previousTo.getZ() == from.getZ()
+                && previousTo.mediumBoxMarginHorizontal == from.getBoxMarginHorizontal()
+                && previousTo.mediumBoxMarginVertical == from.getBoxMarginVertical()
+                && previousTo.mediumYOnGround == from.getyOnGround()
+                && previousTo.mediumScanYOnGround == scanYOnGround;
     }
 
 

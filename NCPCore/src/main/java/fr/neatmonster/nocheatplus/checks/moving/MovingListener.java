@@ -1488,7 +1488,8 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         if (checkSf) {
             // 1.1: Prepare from, to, thisMove for full checking.
             // TODO: Could further differentiate if really needed to (newTo / NoFall).
-            MovingUtil.prepareFullCheck(pFrom, pTo, thisMove, Math.max(cc.noFallyOnGround, cc.yOnGround));
+            final double scanYOnGround = Math.max(cc.noFallyOnGround, cc.yOnGround);
+            MovingUtil.prepareFullCheck(pFrom, pTo, thisMove, scanYOnGround, lastMove.toIsValid ? lastMove.to : null, !cc.trackBlockMove || useBlockChangeTracker);
 
             // 1.3: Actual check.
             // Only check if passable has not already set back.

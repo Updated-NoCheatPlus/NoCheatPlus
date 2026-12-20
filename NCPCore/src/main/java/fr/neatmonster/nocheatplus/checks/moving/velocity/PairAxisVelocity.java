@@ -14,6 +14,7 @@
  */
 package fr.neatmonster.nocheatplus.checks.moving.velocity;
 
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
@@ -127,7 +128,7 @@ public class PairAxisVelocity {
     public List<PairEntry> use(final double x, final double z, final double tolerance) {
         final Iterator<PairEntry> it = queued.iterator();
         PairEntry entry = null;
-        final List<PairEntry> result = new LinkedList<>();
+        final List<PairEntry> result = new ArrayList<PairEntry>(4);
         double totalAmountX = 0;
         double totalAmountZ = 0;
         int lastTick = 0;
@@ -185,7 +186,7 @@ public class PairAxisVelocity {
     public List<PairEntry> use(final int tick) {
         final Iterator<PairEntry> it = queued.iterator();
         PairEntry entry = null;
-        final List<PairEntry> result = new LinkedList<>();
+        final List<PairEntry> result = new ArrayList<PairEntry>(4);
         int lastTick = 0;
         boolean hasVel = false;
         while (it.hasNext()) {
@@ -224,7 +225,7 @@ public class PairAxisVelocity {
      */
     public List<PairEntry> peek(final double x, final double z, final int minActCount, final int maxActCount, 
             final double tolerance) {
-        final List<PairEntry> result = new LinkedList<>();
+        final List<PairEntry> result = new ArrayList<PairEntry>(4);
         double totalAmountX = 0;
         double totalAmountZ = 0;
         int lastTick = 0;
@@ -264,7 +265,7 @@ public class PairAxisVelocity {
      */
     public List<PairEntry> peek(final int tick, final int minActCount, final int maxActCount, 
             final double tolerance) {
-        final List<PairEntry> result = new LinkedList<>();
+        final List<PairEntry> result = new ArrayList<PairEntry>(4);
         int lastTick = 0;
         boolean hasVel = false;
         final Iterator<PairEntry> it = queued.iterator();

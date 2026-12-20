@@ -14,8 +14,8 @@
  */
 package fr.neatmonster.nocheatplus.checks.moving.velocity;
 
+import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedList;
 import java.util.List;
 
 import fr.neatmonster.nocheatplus.checks.moving.MovingConfig;
@@ -95,7 +95,7 @@ public final class VelocityApplicator {
     public static List<PendingApplication> peekDueAlternatives(final MovingData data, final int currentTick,
             final MovingConfig cc) {
         final int invalidateBeforeTick = currentTick - cc.velocityActivationTicks;
-        final LinkedList<SimpleEntry> dueVer = data.getVerticalVelocityTracker()
+        final List<SimpleEntry> dueVer = data.getVerticalVelocityTracker()
                 .listDueEntriesInOrder(currentTick, invalidateBeforeTick);
         if (dueVer.isEmpty()) {
             return Collections.emptyList();
@@ -103,9 +103,9 @@ public final class VelocityApplicator {
         final SimpleAxisVelocity verVel = data.getVerticalVelocityTracker();
         final PairAxisVelocity horVel = data.getHorizontalVelocityTracker();
         final PendingApplication fullFold = foldDueEntries(verVel, horVel, dueVer);
-        final List<PendingApplication> alternatives = new LinkedList<>();
+        final List<PendingApplication> alternatives = new ArrayList<PendingApplication>(2);
         if (data.velocityDeferredOnClient) {
-            final LinkedList<SimpleEntry> priorAdditive = new LinkedList<>();
+            final List<SimpleEntry> priorAdditive = new ArrayList<SimpleEntry>(4);
             boolean hasSetOnMoveTick = false;
             for (final SimpleEntry entry : dueVer) {
                 if (entry.tick < currentTick && (entry.flags & VelocityFlags.ADDITIVE) != 0) {
@@ -276,7 +276,7 @@ public final class VelocityApplicator {
 
     private static PendingApplication foldDueInOrder(final SimpleAxisVelocity verVel, final PairAxisVelocity horVel,
             final int currentTick, final int invalidateBeforeTick) {
-        final LinkedList<SimpleEntry> dueVer = verVel.listDueEntriesInOrder(currentTick, invalidateBeforeTick);
+        final List<SimpleEntry> dueVer = verVel.listDueEntriesInOrder(currentTick, invalidateBeforeTick);
         if (dueVer.isEmpty()) {
             return null;
         }
@@ -284,15 +284,15 @@ public final class VelocityApplicator {
     }
 
     private static PendingApplication foldDueEntries(final SimpleAxisVelocity verVel, final PairAxisVelocity horVel,
-            final LinkedList<SimpleEntry> dueVer) {
+            final List<SimpleEntry> dueVer) {
         double effX = 0.0;
         double effY = 0.0;
         double effZ = 0.0;
         long mergedFlags = 0L;
         boolean setBased = false;
-        int lastTick = dueVer.getLast().tick;
-        final List<SimpleEntry> consumeVertical = new LinkedList<>();
-        final List<PairEntry> consumeHorizontal = new LinkedList<>();
+        int lastTick = dueVer.get(dueVer.size() - 1).tick;
+        final List<SimpleEntry> consumeVertical = new ArrayList<SimpleEntry>(dueVer.size());
+        final List<PairEntry> consumeHorizontal = new ArrayList<PairEntry>(dueVer.size());
 
         for (final SimpleEntry ver : dueVer) {
             final PairEntry hor = horVel.findEntryByTick(ver.tick);

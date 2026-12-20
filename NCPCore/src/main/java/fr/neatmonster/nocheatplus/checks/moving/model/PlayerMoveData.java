@@ -14,8 +14,8 @@
  */
 package fr.neatmonster.nocheatplus.checks.moving.model;
 
+import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedList;
 import java.util.List;
 
 import org.bukkit.entity.LivingEntity;
@@ -305,7 +305,7 @@ public class PlayerMoveData extends MoveData {
      * Just the used vertical velocity. Could be overridden multiple times
      * during processing of moving checks.
      */
-    public List<SimpleEntry> verVelUsed = new LinkedList<>();
+    public List<SimpleEntry> verVelUsed = new ArrayList<SimpleEntry>(4);
 
     /** Effective folded velocity applied on SurvivalFly pass B (debug). */
     public String activeVelocityDebug = null;

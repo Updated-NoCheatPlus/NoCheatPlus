@@ -25,6 +25,7 @@ import org.bukkit.block.data.type.BubbleColumn;
 import org.bukkit.entity.Entity;
 import org.bukkit.util.Vector;
 
+import fr.neatmonster.nocheatplus.checks.moving.model.LocationData;
 import fr.neatmonster.nocheatplus.checks.moving.model.PlayerMoveData;
 import fr.neatmonster.nocheatplus.compat.blocks.changetracker.BlockChangeReference;
 import fr.neatmonster.nocheatplus.compat.blocks.changetracker.BlockChangeTracker;
@@ -407,6 +408,51 @@ public class RichBoundsLocation implements IGetBukkitLocation, IGetBlockPosition
      */
     public void setBlockFlags(Long blockFlags) {
         this.blockFlags = blockFlags;
+    }
+
+    /**
+     * Keep the block-scan result so the next move can reuse it when {@code from} is this position.
+     */
+    public void storeMedium(final LocationData data, final double scanYOnGround) {
+        data.mediumFetched = blockFlags != null;
+        data.mediumBlockFlags = blockFlags == null ? 0L : blockFlags.longValue();
+        data.mediumOnGroundMinY = onGroundMinY;
+        data.mediumNotOnGroundMaxY = notOnGroundMaxY;
+        data.mediumBoxMarginHorizontal = boxMarginHorizontal;
+        data.mediumBoxMarginVertical = boxMarginVertical;
+        data.mediumYOnGround = yOnGround;
+        data.mediumScanYOnGround = scanYOnGround;
+    }
+
+    /**
+     * Copy a previous fetch onto this location. Ground itself stays uncached so standing on an entity is checked again.
+     */
+    public void adoptFetchedMedium(final LocationData data) {
+        if (blockFlags == null) {
+            blockFlags = data.mediumBlockFlags;
+        }
+        if (onGround == null) {
+            if (onGroundMinY == Double.MAX_VALUE) {
+                onGroundMinY = data.mediumOnGroundMinY;
+            }
+            if (notOnGroundMaxY == Double.MIN_VALUE) {
+                notOnGroundMaxY = data.mediumNotOnGroundMaxY;
+            }
+        }
+        if (onClimbable == null) onClimbable = data.onClimbable;
+        if (inWeb == null) inWeb = data.inWeb;
+        if (inLava == null) inLava = data.inLava;
+        if (inWater == null) inWater = data.inWater;
+        if (onIce == null) onIce = data.onIce;
+        if (onBlueIce == null) onBlueIce = data.onBlueIce;
+        if (inSoulSand == null) inSoulSand = data.onSoulSand;
+        if (onHoneyBlock == null) onHoneyBlock = data.onHoneyBlock;
+        if (onSlimeBlock == null) onSlimeBlock = data.onSlimeBlock;
+        if (inBerryBush == null) inBerryBush = data.inBerryBush;
+        if (inPowderSnow == null) inPowderSnow = data.inPowderSnow;
+        if (touchedPowderSnow == null) touchedPowderSnow = data.touchedPowderSnow;
+        if (onBouncyBlock == null) onBouncyBlock = data.onBouncyBlock;
+        if (inBubbleStream == null) inBubbleStream = data.inBubbleStream;
     }
 
     /**

@@ -14,6 +14,7 @@
  */
 package fr.neatmonster.nocheatplus.checks.moving.velocity;
 
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
@@ -99,8 +100,8 @@ public class SimpleAxisVelocity {
     /**
      * All due entries in queue insertion order (matches packet arrival order).
      */
-    public LinkedList<SimpleEntry> listDueEntriesInOrder(final int currentTick, final int invalidateBeforeTick) {
-        final LinkedList<SimpleEntry> result = new LinkedList<>();
+    public List<SimpleEntry> listDueEntriesInOrder(final int currentTick, final int invalidateBeforeTick) {
+        final List<SimpleEntry> result = new ArrayList<SimpleEntry>(4);
         for (final SimpleEntry entry : queued) {
             if (entry.actCount <= 0 || entry.tick < invalidateBeforeTick || entry.tick > currentTick) {
                 continue;
@@ -157,7 +158,7 @@ public class SimpleAxisVelocity {
     public List<SimpleEntry> use(final double amount, final double tolerance) {
         final Iterator<SimpleEntry> it = queued.iterator();
         SimpleEntry entry = null;
-        final List<SimpleEntry> result = new LinkedList<>();
+        final List<SimpleEntry> result = new ArrayList<SimpleEntry>(4);
         double totalAmount = 0;
         int lastTick = 0;
         boolean hasVel = false;
@@ -212,7 +213,7 @@ public class SimpleAxisVelocity {
     public List<SimpleEntry> use(final int tick) {
         final Iterator<SimpleEntry> it = queued.iterator();
         SimpleEntry entry = null;
-        final List<SimpleEntry> result = new LinkedList<>();
+        final List<SimpleEntry> result = new ArrayList<SimpleEntry>(4);
         int lastTick = 0;
         boolean hasVel = false;
         while (it.hasNext()) {
@@ -272,7 +273,7 @@ public class SimpleAxisVelocity {
      */
     public List<SimpleEntry> peek(final double amount, final int minActCount, final int maxActCount, 
             final double tolerance) {
-        final List<SimpleEntry> result = new LinkedList<>();
+        final List<SimpleEntry> result = new ArrayList<SimpleEntry>(4);
         double totalAmount = 0;
         int lastTick = 0;
         boolean hasVel = false;
@@ -309,7 +310,7 @@ public class SimpleAxisVelocity {
      */
     public List<SimpleEntry> peek(final int tick, final int minActCount, final int maxActCount, 
             final double tolerance) {
-        final List<SimpleEntry> result = new LinkedList<>();
+        final List<SimpleEntry> result = new ArrayList<SimpleEntry>(4);
         int lastTick = 0;
         boolean hasVel = false;
         final Iterator<SimpleEntry> it = queued.iterator();

@@ -39,6 +39,18 @@ public class LocationData implements IGetLocationWithLook {
     public boolean onClimbable, inWeb, inPowderSnow, touchedPowderSnow, inSoulSand, inLava, inWater, inLiquid, onGround, onIce, onBlueIce, onSoulSand, onSlimeBlock, inBerryBush, onHoneyBlock, onBouncyBlock, inBubbleStream;
     /** Aggregate properties (reset means potentially resetting fall damage or other data). */
     public boolean resetCond, onGroundOrResetCond;
+    /**
+     * Block-scan result from the last full fetch at this position. Reused for the next move's
+     * {@code from} when the position, box and blocks are unchanged.
+     */
+    public boolean mediumFetched;
+    public long mediumBlockFlags;
+    public double mediumOnGroundMinY = Double.MAX_VALUE;
+    public double mediumNotOnGroundMaxY = Double.MIN_VALUE;
+    public double mediumBoxMarginHorizontal;
+    public double mediumBoxMarginVertical;
+    public double mediumYOnGround;
+    public double mediumScanYOnGround;
 
     /**
      * Set same as other.
@@ -89,6 +101,8 @@ public class LocationData implements IGetLocationWithLook {
      * @param loc
      */
     public void setExtraProperties(final RichBoundsLocation loc) {
+        // The scan snapshot is filled by prepareFullCheck after this. Drop a stale one.
+        mediumFetched = false;
         loc.collectBlockFlags(); // Just ensure.
         onClimbable = loc.isOnClimbable();
         inWeb = loc.isInWeb();
@@ -143,6 +157,17 @@ public class LocationData implements IGetLocationWithLook {
             onBouncyBlock = other.onBouncyBlock;
             inBubbleStream = other.inBubbleStream;
             onGroundOrResetCond = other.onGroundOrResetCond;
+            mediumFetched = other.mediumFetched;
+            mediumBlockFlags = other.mediumBlockFlags;
+            mediumOnGroundMinY = other.mediumOnGroundMinY;
+            mediumNotOnGroundMaxY = other.mediumNotOnGroundMaxY;
+            mediumBoxMarginHorizontal = other.mediumBoxMarginHorizontal;
+            mediumBoxMarginVertical = other.mediumBoxMarginVertical;
+            mediumYOnGround = other.mediumYOnGround;
+            mediumScanYOnGround = other.mediumScanYOnGround;
+        }
+        else {
+            mediumFetched = false;
         }
         // Set valid flag last.
         extraPropertiesValid = other.extraPropertiesValid;
@@ -168,6 +193,7 @@ public class LocationData implements IGetLocationWithLook {
         onBouncyBlock = false;
         inBubbleStream = false;
         onGroundOrResetCond = false;
+        mediumFetched = false;
     }
 
     public void addExtraProperties(final StringBuilder builder) {

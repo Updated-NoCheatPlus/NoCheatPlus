@@ -14,7 +14,7 @@
  */
 package fr.neatmonster.nocheatplus.checks.moving.player;
 
-import java.util.LinkedList;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -53,7 +53,7 @@ import fr.neatmonster.nocheatplus.utilities.moving.MovingUtil;
  */
 public class CreativeFly extends Check {
 
-    private final List<String> tags = new LinkedList<String>();
+    private final List<String> tags = new ArrayList<String>(8);
     private final BlockChangeTracker blockChangeTracker;
     private final IGenericInstanceHandle<IAttributeAccess> attributeAccess = NCPAPIProvider.getNoCheatPlusAPI().getGenericInstanceHandle(IAttributeAccess.class);
 
@@ -93,7 +93,8 @@ public class CreativeFly extends Check {
         final double yDistance = thisMove.yDistance;
         final double hDistance = thisMove.hDistance;
         final boolean flying = gameMode == BridgeMisc.GAME_MODE_SPECTATOR || player.isFlying();
-        MovingUtil.prepareFullCheck(from, to, thisMove, Math.max(cc.yOnGround, cc.noFallyOnGround));
+        final double scanYOnGround = Math.max(cc.yOnGround, cc.noFallyOnGround);
+        MovingUtil.prepareFullCheck(from, to, thisMove, scanYOnGround, lastMove.toIsValid ? lastMove.to : null, !cc.trackBlockMove || useBlockChangeTracker);
         // Lost ground, if set so.
         if (model.getGround()) {
             LostGround.runLostGroundChecks(player, from, to, hDistance, yDistance, lastMove, data, cc, useBlockChangeTracker ? blockChangeTracker : null, tags);

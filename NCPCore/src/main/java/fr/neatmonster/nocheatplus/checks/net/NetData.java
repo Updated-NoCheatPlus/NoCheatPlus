@@ -14,6 +14,7 @@
  */
 package fr.neatmonster.nocheatplus.checks.net;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedList;
@@ -118,7 +119,7 @@ public class NetData extends ACheckData {
     private long sprintStartOverflowSequence;
     private long acceptedSprintAnchorSequence;
 
-    private final LinkedList<DataPacketFlying> flyingQueue = new LinkedList<DataPacketFlying>();
+    private final ArrayDeque<DataPacketFlying> flyingQueue = new ArrayDeque<DataPacketFlying>();
     /** Latest client input, guarded by the flying queue lock. */
     private DataPacketInput latestInput;
     private DataPacketInput lastTickInput;
@@ -638,6 +639,20 @@ public class NetData extends ACheckData {
         return latest;
     }
 
+    private static DataPacketFlying flyingAt(final ArrayDeque<DataPacketFlying> queue, final int index) {
+        if (index < 0 || index >= queue.size()) {
+            throw new IndexOutOfBoundsException(index);
+        }
+        int at = 0;
+        for (final DataPacketFlying packet : queue) {
+            if (at == index) {
+                return packet;
+            }
+            at++;
+        }
+        throw new IndexOutOfBoundsException(index);
+    }
+
     /**
      * Fetch a past packet in queue (under lock).
      * @param index 0 is current 1 is first past packet.
@@ -645,7 +660,7 @@ public class NetData extends ACheckData {
      */
     public DataPacketFlying getPastFlyingPacketInQueue(final int index) {
         lock.lock();
-        final DataPacketFlying packet = flyingQueue.isEmpty() ? null : flyingQueue.get(index);
+        final DataPacketFlying packet = flyingQueue.isEmpty() ? null : flyingAt(flyingQueue, index);
         lock.unlock();
         return packet;
     }

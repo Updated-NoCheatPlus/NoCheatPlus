@@ -14,7 +14,7 @@
  */
 package fr.neatmonster.nocheatplus.checks.moving.vehicle;
 
-import java.util.LinkedList;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.bukkit.Material;
@@ -95,10 +95,10 @@ public class VehicleEnvelope extends Check {
     }
 
     /** Tags for checks. */
-    private final List<String> tags = new LinkedList<String>();
+    private final List<String> tags = new ArrayList<String>(8);
 
     /** Extra details to log on debug. */
-    private final List<String> debugDetails = new LinkedList<String>();
+    private final List<String> debugDetails = new ArrayList<String>(8);
 
     /** Details for re-use. */
     private final CheckDetails checkDetails = new CheckDetails();
