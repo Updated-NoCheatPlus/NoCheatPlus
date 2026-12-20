@@ -44,6 +44,9 @@ import fr.neatmonster.nocheatplus.checks.moving.MovingConfig;
 import fr.neatmonster.nocheatplus.checks.moving.MovingData;
 import fr.neatmonster.nocheatplus.checks.moving.location.tracking.LocationTrace;
 import fr.neatmonster.nocheatplus.checks.moving.location.tracking.LocationTrace.ITraceEntry;
+import fr.neatmonster.nocheatplus.checks.moving.location.tracking.LocationTrace.TraceEntry;
+import fr.neatmonster.nocheatplus.checks.net.entity.ClientEntity;
+import fr.neatmonster.nocheatplus.checks.net.entity.ClientEntityTracker;
 import fr.neatmonster.nocheatplus.checks.moving.player.UnusedVelocity;
 import fr.neatmonster.nocheatplus.checks.moving.velocity.VelocityFlags;
 import fr.neatmonster.nocheatplus.compat.Bridge1_9;
@@ -173,6 +176,8 @@ public class FightListener extends CheckListener implements JoinLeaveListener{
                                        final int tick, final FightData data, final IPlayerData pData,
                                        final IPenaltyList penaltyList) {
 
+        final ClientEntity trackedTarget = pData.getGenericInstance(ClientEntityTracker.class)
+                .consumeAttack(damaged.getEntityId(), damaged.getUniqueId());
         final FightConfig cc = pData.getGenericInstance(FightConfig.class);
         final MovingConfig mCc = pData.getGenericInstance(MovingConfig.class);
         final MovingData mData = pData.getGenericInstance(MovingData.class);
@@ -330,9 +335,26 @@ public class FightListener extends CheckListener implements JoinLeaveListener{
         // Checks that use the LocationTrace instance of the attacked entity/player.
         // TODO: To be replaced by Fight.HitBox
         if (!cancelled) {
-            final boolean reachEnabled = reach.isEnabled(player, pData);
+            boolean reachEnabled = reach.isEnabled(player, pData);
+            if (reachEnabled && trackedTarget != null && !damagedIsFake && !pData.isBedrockPlayer()
+                    && Math.abs(trackedTarget.getWidth() - mcAccess.getHandle().getWidth(damaged)) < 1E-5
+                    && Math.abs(trackedTarget.getHeight() - mcAccess.getHandle().getHeight(damaged)) < 1E-5) {
+                if (damagedTrace == null) {
+                    final Location trackedLocation = new Location(damagedLoc.getWorld(),
+                            trackedTarget.getX(), trackedTarget.getY(), trackedTarget.getZ());
+                    cancelled = reach.check(player, loc, damaged, false, trackedLocation, data, cc, pData);
+                } else {
+                    final TraceEntry hitbox = new TraceEntry();
+                    hitbox.set(tick, trackedTarget.getX(), trackedTarget.getY(), trackedTarget.getZ(),
+                            trackedTarget.getWidth() / 2.0, trackedTarget.getHeight());
+                    final ReachContext context = reach.getContext(player, loc, damaged, damagedLoc, data, cc);
+                    final boolean violation = reach.loopCheck(player, loc, damaged, hitbox, context, data, cc);
+                    cancelled = reach.loopFinish(player, loc, damaged, context, hitbox, violation, data, cc, pData);
+                }
+                reachEnabled = false;
+            }
             final boolean directionEnabled = direction.isEnabled(player, pData) && mData.timeRiptiding + 3000 < now;
-            if (reachEnabled || directionEnabled) {
+            if (!cancelled && (reachEnabled || directionEnabled)) {
                 if (damagedTrace != null) {
                     cancelled = locationTraceChecks(player, loc, data, cc, pData, 
                                                     damaged, damagedIsFake, damagedLoc, damagedTrace, tick, now, debug,

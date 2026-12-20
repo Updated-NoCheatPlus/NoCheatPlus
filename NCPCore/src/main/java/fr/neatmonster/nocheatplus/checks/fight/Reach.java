@@ -22,7 +22,6 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Giant;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.util.Vector;
 
 import fr.neatmonster.nocheatplus.actions.ParameterName;
 import fr.neatmonster.nocheatplus.checks.Check;
@@ -34,7 +33,7 @@ import fr.neatmonster.nocheatplus.permissions.Permissions;
 import fr.neatmonster.nocheatplus.players.IPlayerData;
 import fr.neatmonster.nocheatplus.utilities.StringUtil;
 import fr.neatmonster.nocheatplus.utilities.TickTask;
-import fr.neatmonster.nocheatplus.utilities.math.TrigUtil;
+import fr.neatmonster.nocheatplus.utilities.collision.CollisionUtil;
 
 /**
  * The Reach check will find out if a player interacts with something that's too far away.
@@ -89,29 +88,9 @@ public class Reach extends Check {
         final double distanceMin = (distanceLimit - DYNAMIC_RANGE) / distanceLimit;
         final double height = damagedIsFake ? (damaged instanceof LivingEntity ? ((LivingEntity) damaged).getEyeHeight() : 1.75) : mcAccess.getHandle().getHeight(damaged);
         final double width = damagedIsFake ? 0.6 : mcAccess.getHandle().getWidth(damaged);
-        double centertoedge = 0.0;
-        
-        if (cc.reachPrecision) {
-            centertoedge = getinset(pLoc, dRef, width / 2, 0.0);
-        }
-
-        // Refine y position.
         final double pY = pLoc.getY() + player.getEyeHeight();
-        final double dY = dRef.getY();
-        if (pY <= dY) {
-            // Keep the foot level y.
-        } 
-        // Highest ref y
-        else if (pY >= dY + height) {
-             dRef.setY(dY + height);
-        }
-        // Level with damaged.
-        else dRef.setY(pY);
-
-        final Vector pRel = dRef.toVector().subtract(pLoc.toVector().setY(pY)); // TODO: Run calculations on numbers only :p.
-        // Distance is calculated from eye location to center of targeted. If the player is further away from their target
-        // than allowed, the difference will be assigned to "distance".
-        final double lenpRel = pRel.length() - centertoedge;
+        final double halfWidth = cc.reachPrecision ? width / 2.0 : 0.0;
+        final double lenpRel = distanceToHitbox(pLoc, pY, dRef.getX(), dRef.getY(), dRef.getZ(), halfWidth, height);
         double violation = lenpRel - distanceLimit;
         final double reachMod = data.reachMod; 
 
@@ -200,27 +179,9 @@ public class Reach extends Check {
 
         boolean cancel = false;
 
-        // Refine y position.
-        final double dY = dRef.getY();
-        double y = dRef.getY();
-
-        if (context.pY <= dY) {
-            // Keep the foot level y.
-        }
-        else if (context.pY >= dY + dRef.getBoxMarginVertical()) {
-            y = dY + dRef.getBoxMarginVertical(); // Highest ref y.
-        }
-        else {
-            y = context.pY; // Level with damaged.
-        }
-
-        double centertoedge = 0.0;
-        if (cc.reachPrecision) centertoedge = getinset(pLoc, new Location(null, dRef.getX(), dRef.getY(), dRef.getZ()), dRef.getBoxMarginHorizontal(), y - context.pY);
-        
-        // Distance is calculated from eye location to center of targeted. If the player is further away from their target
-        // than allowed, the difference will be assigned to "distance".
-        // TODO: Run check on squared distances (quite easy to change to stored boundary-sq values).
-        final double lenpRel = TrigUtil.distance(dRef.getX(), y, dRef.getZ(), pLoc.getX(), context.pY, pLoc.getZ()) - centertoedge;
+        final double halfWidth = cc.reachPrecision ? dRef.getBoxMarginHorizontal() : 0.0;
+        final double lenpRel = distanceToHitbox(pLoc, context.pY, dRef.getX(), dRef.getY(), dRef.getZ(),
+                halfWidth, dRef.getBoxMarginVertical());
         double violation = lenpRel - context.distanceLimit;
 
         if (violation > 0 || lenpRel - context.distanceLimit * data.reachMod > 0){
@@ -326,47 +287,11 @@ public class Reach extends Check {
     }
 
 
-    private boolean isSameXZ(final Location loc1, final Location loc2) {
-        return loc1.getX() == loc2.getX() && loc1.getZ() == loc2.getZ();
-    }
-
-
-    /**
-     *
-     * @param pLoc
-     *            the player location
-     * @param dRef
-     *            the target location
-     * @param damagedBoxMarginHorizontal
-     *            the target Width / 2
-     * @param diffY the Y different
-     * @return the double represent for the distance from target location to the edge of target hitbox
-     */
-    private double getinset(final Location pLoc, final Location dRef, final double damagedBoxMarginHorizontal, final double diffY) {
-
-        if (!isSameXZ(pLoc, dRef)) {
-            final Location dRefc = dRef.clone();
-            final Vector vec1 = new Vector(pLoc.getX() - dRef.getX(), diffY , pLoc.getZ() - dRef.getZ());
-            if (vec1.length() < damagedBoxMarginHorizontal * Math.sqrt(2)) return 0.0;
-            if (vec1.getZ() > 0.0) {
-                dRefc.setZ(dRefc.getZ() + damagedBoxMarginHorizontal);
-            } 
-            else if (vec1.getZ() < 0.0) {
-                dRefc.setZ(dRefc.getZ() - damagedBoxMarginHorizontal);
-            } 
-            else if (vec1.getX() > 0.0) {
-                dRefc.setX(dRefc.getX() + damagedBoxMarginHorizontal);
-            } 
-            else dRefc.setX(dRefc.getX() - damagedBoxMarginHorizontal);
-
-            final Vector vec2 = new Vector(dRefc.getX() - dRef.getX(), 0.0 , dRefc.getZ() - dRef.getZ());
-            double angle = TrigUtil.angle(vec1, vec2);
-            // Require < 45deg, if not 90deg-angel
-            if (angle > Math.PI / 4) angle = Math.PI / 2 - angle;
-            if (angle >= 0.0 && angle <= Math.PI / 4) { // TODO: Dose this one necessary?
-                return damagedBoxMarginHorizontal / Math.cos(angle);
-            }
-        }
-        return 0.0;
+    private static double distanceToHitbox(final Location playerLocation, final double eyeY,
+                                           final double targetX, final double targetY, final double targetZ,
+                                           final double halfWidth, final double height) {
+        return Math.sqrt(CollisionUtil.getSquaredDistAABB(playerLocation.getX(), eyeY, playerLocation.getZ(),
+                targetX - halfWidth, targetY, targetZ - halfWidth,
+                targetX + halfWidth, targetY + height, targetZ + halfWidth));
     }
 }

@@ -74,6 +74,8 @@ public final class ClientEntityTracker implements IData, IDataOnJoin, IDataOnLea
     private boolean sawClientTickEnd;
     /** The packet being sent completes a rocket attach. A ping is written immediately after it. */
     private boolean bracketPing;
+    private ClientEntity attackTarget;
+    private long attackTime;
     /** Server ticks that stepped interpolation. Used when this client does not send tick-end. */
     private int serverTicks;
     /** Real 1.21.2+ tick-end packets that stepped interpolation. */
@@ -697,6 +699,33 @@ public final class ClientEntityTracker implements IData, IDataOnJoin, IDataOnLea
         }
     }
 
+    public void captureAttack(int entityId) {
+        synchronized (lock) {
+            ClientEntity target = entities.get(entityId);
+            long now = System.nanoTime();
+            boolean ambiguous = attackTime != 0 && now - attackTime <= 500_000_000L;
+            attackTarget = !ambiguous && realTickEnds > 0 && target != null && target.isConfirmed()
+                    && target.hasPosition() && !target.isDead() && target.getVehicleId() < 0
+                    ? target.copy() : null;
+            if (attackTarget != null) {
+                double[] dimensions = box(attackTarget);
+                attackTarget.setSize(dimensions[0], dimensions[1]);
+            }
+            attackTime = now;
+        }
+    }
+
+    public ClientEntity consumeAttack(int entityId, UUID uuid) {
+        synchronized (lock) {
+            ClientEntity target = attackTarget;
+            attackTarget = null;
+            long capturedAt = attackTime;
+            attackTime = 0;
+            return target != null && target.getId() == entityId && uuid.equals(target.getUniqueId())
+                    && System.nanoTime() - capturedAt <= 500_000_000L ? target : null;
+        }
+    }
+
     public ClientEntity getEntity(int entityId) {
         synchronized (lock) {
             return snapshot(entityId);
@@ -1294,6 +1323,8 @@ public final class ClientEntityTracker implements IData, IDataOnJoin, IDataOnLea
 
     private void resetEntities() {
         generation++;
+        attackTarget = null;
+        attackTime = 0;
         entities.clear();
         outgoing.clear();
         pendingAttach.clear();

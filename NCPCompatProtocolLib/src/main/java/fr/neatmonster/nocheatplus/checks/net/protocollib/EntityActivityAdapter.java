@@ -41,8 +41,20 @@ import fr.neatmonster.nocheatplus.players.IPlayerData;
  */
 public class EntityActivityAdapter extends BaseAdapter {
 
+    private static final PacketType ATTACK = findAttackPacket();
+
+    private static PacketType findAttackPacket() {
+        try {
+            return PacketType.fromClass(Class.forName("net.minecraft.network.protocol.game.ServerboundAttackPacket"));
+        } catch (ClassNotFoundException | RuntimeException | LinkageError ignored) {
+            return null;
+        }
+    }
+
     private static PacketType[] listenTypes() {
         List<PacketType> types = new ArrayList<PacketType>();
+        add(types, ATTACK);
+        add(types, PacketType.Play.Client.USE_ENTITY);
         add(types, PacketType.Play.Server.SPAWN_ENTITY);
         add(types, PacketType.Play.Server.SPAWN_ENTITY_LIVING);
         add(types, PacketType.Play.Server.NAMED_ENTITY_SPAWN);
@@ -105,7 +117,13 @@ public class EntityActivityAdapter extends BaseAdapter {
                 return;
             }
             PacketType type = event.getPacketType();
-            if (type == PacketType.Play.Client.CLIENT_TICK_END) {
+            if (!event.isCancelled() && (type == ATTACK || type == PacketType.Play.Client.USE_ENTITY
+                    && isLegacyAttack(event.getPacket()))) {
+                Integer entityId = event.getPacket().getIntegers().readSafely(0);
+                if (entityId != null) {
+                    tracker.captureAttack(entityId);
+                }
+            } else if (type == PacketType.Play.Client.CLIENT_TICK_END) {
                 // Registered only when the server is 1.21.2 or newer. ViaVersion still inserts a
                 // copy for older clients. That copy is not a client tick, so only a real 1.21.2+
                 // client steps here. Everyone else steps on the server tick.
@@ -116,6 +134,15 @@ public class EntityActivityAdapter extends BaseAdapter {
         }
         catch (Throwable throwable) {
             fail(throwable);
+        }
+    }
+
+    private static boolean isLegacyAttack(PacketContainer packet) {
+        try {
+            return com.comphenix.protocol.wrappers.WrappedEnumEntityUseAction.attack()
+                    .equals(packet.getEnumEntityUseActions().readSafely(0));
+        } catch (RuntimeException | LinkageError ignored) {
+            return false;
         }
     }
 
