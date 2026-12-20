@@ -25,7 +25,7 @@ import org.bukkit.block.data.type.Bamboo;
 public class BukkitBamboo implements BukkitShapeModel {
 
     @Override
-    public double[] getShape(final BlockCache blockCache, final World world, final int x, final int y, final int z) {
+    public double[] getCollisionShape(final BlockCache blockCache, final World world, final int x, final int y, final int z) {
         if (blockCache.getPlayerData() != null && blockCache.getPlayerData().isBedrockPlayer()) {
             final Block block = world.getBlockAt(x, y, z);
             final BlockData blockData = block.getBlockData();
@@ -65,12 +65,12 @@ public class BukkitBamboo implements BukkitShapeModel {
     }
 
     @Override
-    public double[] getVisualShape(BlockCache blockCache, World world, int x, int y, int z) {
-        return getShape(blockCache, world, x, y, z);
+    public double[] getHitBoxShape(BlockCache blockCache, World world, int x, int y, int z) {
+        return getCollisionShape(blockCache, world, x, y, z);
     }
 
     @Override
-    public boolean isCollisionSameVisual(BlockCache blockCache, World world, int x, int y, int z) {
+    public boolean isHitBoxSameAsCollisionBox(BlockCache blockCache, World world, int x, int y, int z) {
         return true;
     }
 }

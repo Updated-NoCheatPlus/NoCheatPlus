@@ -14,7 +14,7 @@
     <packaging>pom</packaging>
 
     <name>NCPLegacy</name>
-    <description>Compatibility for using the Bukkit API only.</description>
+    <description>Bridges NCP core functionality across incompatible Bukkit API versions, with separate implementations for pre-1.21 and modern attribute APIs.</description>
     <modules>
         <module>NCPBukkitAPIAggregated</module>
         <module>LegacyBukkitAPI</module>

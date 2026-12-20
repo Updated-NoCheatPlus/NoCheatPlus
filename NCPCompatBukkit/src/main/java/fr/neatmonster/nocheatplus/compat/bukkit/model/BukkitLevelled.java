@@ -27,7 +27,7 @@ import fr.neatmonster.nocheatplus.utilities.map.BlockFlags;
 public class BukkitLevelled implements BukkitShapeModel {
 
     @Override
-    public double[] getShape(BlockCache blockCache, World world, int x, int y, int z) {
+    public double[] getCollisionShape(BlockCache blockCache, World world, int x, int y, int z) {
         final Block blockAbove = world.getBlockAt(x, y + 1, z);
         final BlockData blockDataAbove = blockAbove.getBlockData();
         if ((BlockFlags.getBlockFlags(world.getBlockAt(x, y, z).getType()) & BlockFlags.F_WATER) != 0 
@@ -38,12 +38,12 @@ public class BukkitLevelled implements BukkitShapeModel {
     }
 
     @Override
-    public double[] getVisualShape(BlockCache blockCache, World world, int x, int y, int z) {
+    public double[] getHitBoxShape(BlockCache blockCache, World world, int x, int y, int z) {
         return null;
     }
 
     @Override
-    public boolean isCollisionSameVisual(BlockCache blockCache, World world, int x, int y, int z) {
+    public boolean isHitBoxSameAsCollisionBox(BlockCache blockCache, World world, int x, int y, int z) {
         return false;
     }
 

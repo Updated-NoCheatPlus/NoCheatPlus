@@ -22,7 +22,6 @@ import org.bukkit.World;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.Waterlogged;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 
 import fr.neatmonster.nocheatplus.checks.net.entity.ClientEntity;
@@ -32,7 +31,6 @@ import fr.neatmonster.nocheatplus.compat.bukkit.model.BukkitShapeModel;
 import fr.neatmonster.nocheatplus.compat.versions.ClientVersion;
 import fr.neatmonster.nocheatplus.players.IPlayerData;
 import fr.neatmonster.nocheatplus.utilities.map.BlockFlags;
-import fr.neatmonster.nocheatplus.utilities.map.MaterialUtil;
 import fr.neatmonster.nocheatplus.utilities.moving.Magic;
 
 
@@ -108,7 +106,7 @@ public class BlockCacheBukkitModern extends BlockCacheBukkit {
         if (shapeModel == null) {
             return super.fetchBounds(x, y, z);
         }
-        return shapeModel.getShape(this, world, x, y, z);
+        return shapeModel.getCollisionShape(this, world, x, y, z);
     }
     
     @Override
@@ -118,7 +116,7 @@ public class BlockCacheBukkitModern extends BlockCacheBukkit {
         if (shapeModel == null) {
             return super.fetchVisualBounds(x, y, z);
         }
-        return shapeModel.getVisualShape(this, world, x, y, z);
+        return shapeModel.getHitBoxShape(this, world, x, y, z);
     }
     
     @Override
@@ -128,7 +126,7 @@ public class BlockCacheBukkitModern extends BlockCacheBukkit {
         if (shapeModel == null) {
             return super.isCollisionSameVisual(x, y, z);
         }
-        return shapeModel.isCollisionSameVisual(this, world, x, y, z);
+        return shapeModel.isHitBoxSameAsCollisionBox(this, world, x, y, z);
     }
     
     @Override

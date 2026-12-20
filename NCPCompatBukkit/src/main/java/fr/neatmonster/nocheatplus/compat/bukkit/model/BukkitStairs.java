@@ -47,7 +47,7 @@ public class BukkitStairs implements BukkitShapeModel {
     private final int[] shape_by_state = new int[]{12, 5, 3, 10, 14, 13, 7, 11, 13, 7, 11, 14, 8, 4, 1, 2, 4, 1, 2, 8};
 
     @Override
-    public double[] getShape(final BlockCache blockCache, final World world, final int x, final int y, final int z) {
+    public double[] getCollisionShape(final BlockCache blockCache, final World world, final int x, final int y, final int z) {
         final Block block = world.getBlockAt(x, y, z);
         final BlockData blockData = block.getState().getBlockData();
         if (blockData instanceof Stairs) {
@@ -64,12 +64,12 @@ public class BukkitStairs implements BukkitShapeModel {
     }
 
     @Override
-    public double[] getVisualShape(BlockCache blockCache, World world, int x, int y, int z) {
-        return getShape(blockCache, world, x, y, z);
+    public double[] getHitBoxShape(BlockCache blockCache, World world, int x, int y, int z) {
+        return getCollisionShape(blockCache, world, x, y, z);
     }
 
     @Override
-    public boolean isCollisionSameVisual(BlockCache blockCache, World world, int x, int y, int z) {
+    public boolean isHitBoxSameAsCollisionBox(BlockCache blockCache, World world, int x, int y, int z) {
         return true;
     }
 

@@ -24,7 +24,7 @@ import fr.neatmonster.nocheatplus.utilities.map.BlockCache;
 public class BukkitDripLeaf implements BukkitShapeModel {
 
     @Override
-    public double[] getShape(BlockCache blockCache, World world, int x, int y, int z) {
+    public double[] getCollisionShape(BlockCache blockCache, World world, int x, int y, int z) {
         final Block block = world.getBlockAt(x, y, z);
         final BlockData blockData = block.getState().getBlockData();
         double[] res = {0.0, 0.6875, 0.0, 1.0, 0.9375, 1.0};
@@ -45,8 +45,8 @@ public class BukkitDripLeaf implements BukkitShapeModel {
     }
 
     @Override
-    public double[] getVisualShape(BlockCache blockCache, World world, int x, int y, int z) {
-        return getShape(blockCache, world, x, y, z);
+    public double[] getHitBoxShape(BlockCache blockCache, World world, int x, int y, int z) {
+        return getCollisionShape(blockCache, world, x, y, z);
     }
 
     @Override
@@ -55,7 +55,7 @@ public class BukkitDripLeaf implements BukkitShapeModel {
     }
 
     @Override
-    public boolean isCollisionSameVisual(BlockCache blockCache, World world, int x, int y, int z) {
+    public boolean isHitBoxSameAsCollisionBox(BlockCache blockCache, World world, int x, int y, int z) {
         return true;
     }
 }

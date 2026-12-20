@@ -3206,42 +3206,15 @@ public class BlockProperties {
                                                      final double maxX, final double maxY, final double maxZ,
                                                      final double dT) {
         // Note: Since this is only called if the bounding box collides, out-of-bounds checks should not be necessary.
-        // TODO: Add a flag if a workaround exists (!), might store the type of workaround extra (generic!), or extra flags.
         final Material id = node.getType();
         final long flags = BlockFlags.getBlockFlags(id);
         if ((flags & BlockFlags.F_POWDER_SNOW) != 0) {
             return true;
-        } 
-        //else if ((flags & BlockFlags.F_PASSABLE_X4) != 0 && (access.getData(bx, by, bz) & 0x4) != 0) {
-            // (Allow checking further entries.)
-        //    return true; 
-        //}
-        //else if ((flags & BlockFlags.F_THICK_FENCE) != 0) {
-        //    if (!collidesFence(fx, fz, dX, dZ, dT, 0.125)) {
-        //        return true;
-        //    }
-        //}
-        //else if ((flags & BlockFlags.F_THIN_FENCE) != 0) {
-        //    if (!collidesFence(fx, fz, dX, dZ, dT, 0.0625)) {
-        //        return true;
-        //    }
-            // NOTE: 0.974 depends on Y_ON_GROUND_DEFAULT
-        //    return Math.min(fy, fy + dY * dT) < 0.974 && !collidesBlock(access, minX, minY, minZ, maxX, maxY, maxZ, bx, by, bz, node, null, flags | BlockFlags.F_FAKEBOUNDS);
-        //}
-        //else if (id == Material.CAULDRON || id == Material.HOPPER) {
-        //    if (Math.min(fy, fy + dY * dT) >= getGroundMinHeight(access, bx, by, bz, node, flags)) {
-                // Check for moving through walls or floor.
-                // TODO: Maybe this is too exact...
-        //        return isInsideCenter(fx, fz, dX, dZ, dT, 0.125);
-        //    }
-        //}
+        }
         else if ((flags & BlockFlags.F_GROUND_HEIGHT) != 0
                 && getGroundMinHeight(access, bx, by, bz, node, flags) <= Math.min(fy, fy + dY * dT)) {
             return true;
-        } 
-        //else if (id.toString().equals("CHORUS_PLANT") && !collidesFence(fx, fz, dX, dZ, dT, 0.3)) {
-        //     return true;
-        //}
+        }
         // Nothing found.
         return false;
     }

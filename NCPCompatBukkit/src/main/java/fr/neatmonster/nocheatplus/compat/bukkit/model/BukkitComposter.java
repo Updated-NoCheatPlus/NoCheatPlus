@@ -33,7 +33,7 @@ public class BukkitComposter implements BukkitShapeModel {
     }
 
     @Override
-    public double[] getShape(BlockCache blockCache, World world, int x, int y, int z) {
+    public double[] getCollisionShape(BlockCache blockCache, World world, int x, int y, int z) {
         return bounds;
     }
 
@@ -43,12 +43,12 @@ public class BukkitComposter implements BukkitShapeModel {
     }
 
     @Override
-    public double[] getVisualShape(BlockCache blockCache, World world, int x, int y, int z) {
+    public double[] getHitBoxShape(BlockCache blockCache, World world, int x, int y, int z) {
         return new double[] {0.0, 0.0, 0.0, 1.0, 1.0, 1.0};
     }
 
     @Override
-    public boolean isCollisionSameVisual(BlockCache blockCache, World world, int x, int y, int z) {
+    public boolean isHitBoxSameAsCollisionBox(BlockCache blockCache, World world, int x, int y, int z) {
         return false;
     }
 }

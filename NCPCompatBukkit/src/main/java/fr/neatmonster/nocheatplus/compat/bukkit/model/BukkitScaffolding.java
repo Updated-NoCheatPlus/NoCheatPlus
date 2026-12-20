@@ -56,7 +56,7 @@ public class BukkitScaffolding implements BukkitShapeModel {
     private static final double[] BOTTOM_PLATE = {0.0, 0.0, 0.0, 1.0, 0.125, 1.0};
 
     @Override
-    public double[] getShape(BlockCache blockCache, World world, int x, int y, int z) {
+    public double[] getCollisionShape(BlockCache blockCache, World world, int x, int y, int z) {
         final Block block = world.getBlockAt(x, y, z);
         final BlockData data = block.getBlockData();
         if (!(data instanceof Scaffolding)) {
@@ -86,7 +86,7 @@ public class BukkitScaffolding implements BukkitShapeModel {
     }
 
     @Override
-    public double[] getVisualShape(BlockCache blockCache, World world, int x, int y, int z) {
+    public double[] getHitBoxShape(BlockCache blockCache, World world, int x, int y, int z) {
         final Block block = world.getBlockAt(x, y, z);
         final BlockData data = block.getBlockData();
         if (data instanceof Scaffolding) {
@@ -97,7 +97,7 @@ public class BukkitScaffolding implements BukkitShapeModel {
     }
     
     @Override
-    public boolean isCollisionSameVisual(BlockCache blockCache, World world, int x, int y, int z) {
+    public boolean isHitBoxSameAsCollisionBox(BlockCache blockCache, World world, int x, int y, int z) {
         return false;
     }
 }

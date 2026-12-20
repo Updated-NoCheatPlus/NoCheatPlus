@@ -533,7 +533,6 @@ public class CombinedListener extends CheckListener implements JoinLeaveListener
         ////////////////////////////////////////////////////////////////////////////////
         // Player toggled sprinting on: check if they can actually start to sprint... //
         ////////////////////////////////////////////////////////////////////////////////
-        // TODO: This stuff might need to be latency compensated.
         // TODO: Wall collision
         // TODO: Attack slow-down
         if (pData.isInCrouchingPose() && !canStandAfterReleasingShift(event.getPlayer(), pData)) {

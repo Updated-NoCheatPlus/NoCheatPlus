@@ -25,7 +25,7 @@ import fr.neatmonster.nocheatplus.utilities.map.BlockCache;
  */
 public class BukkitLilyPad implements BukkitShapeModel {
     @Override
-    public double[] getShape(BlockCache blockCache, World world, int x, int y, int z) {
+    public double[] getCollisionShape(BlockCache blockCache, World world, int x, int y, int z) {
         final IPlayerData data = blockCache.getPlayerData();
         if (data != null && data.getClientVersion().isLowerThan(ClientVersion.V_1_9)) {
             return new double[] {0.0625, 0.0, 0.0625, 0.9375, 0.125, 0.9375};
@@ -34,12 +34,12 @@ public class BukkitLilyPad implements BukkitShapeModel {
     }
 
     @Override
-    public double[] getVisualShape(BlockCache blockCache, World world, int x, int y, int z) {
-        return getShape(blockCache, world, x, y, z);
+    public double[] getHitBoxShape(BlockCache blockCache, World world, int x, int y, int z) {
+        return getCollisionShape(blockCache, world, x, y, z);
     }
 
     @Override
-    public boolean isCollisionSameVisual(BlockCache blockCache, World world, int x, int y, int z) {
+    public boolean isHitBoxSameAsCollisionBox(BlockCache blockCache, World world, int x, int y, int z) {
         return true;
     }
 

@@ -27,7 +27,7 @@ import fr.neatmonster.nocheatplus.utilities.map.BlockCache;
 public class BukkitHopper implements BukkitShapeModel {
 
     @Override
-    public double[] getShape(BlockCache blockCache, World world, int x, int y, int z) {
+    public double[] getCollisionShape(BlockCache blockCache, World world, int x, int y, int z) {
         IPlayerData pData = blockCache.getPlayerData();
         if (pData != null && pData.getClientVersion().isLowerThan(ClientVersion.V_1_13)) {
             return new double[] {
@@ -122,7 +122,7 @@ public class BukkitHopper implements BukkitShapeModel {
     }
 
     @Override
-    public double[] getVisualShape(BlockCache blockCache, World world, int x, int y, int z) {
+    public double[] getHitBoxShape(BlockCache blockCache, World world, int x, int y, int z) {
         IPlayerData pData = blockCache.getPlayerData();
         if (pData != null && pData.getClientVersion().isLowerThan(ClientVersion.V_1_13)) {
             return new double[] {0, 0, 0, 1, 1, 1};
@@ -137,7 +137,7 @@ public class BukkitHopper implements BukkitShapeModel {
     }
 
     @Override
-    public boolean isCollisionSameVisual(BlockCache blockCache, World world, int x, int y, int z) {
+    public boolean isHitBoxSameAsCollisionBox(BlockCache blockCache, World world, int x, int y, int z) {
         return false;
     }
 }

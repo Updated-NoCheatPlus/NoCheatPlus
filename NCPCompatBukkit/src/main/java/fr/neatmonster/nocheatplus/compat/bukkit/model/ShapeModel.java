@@ -24,9 +24,9 @@ public interface ShapeModel<W> {
     /**
      * Get the <i>collision</i> shape of the block at the given position. <br>
      * <strong> Do note that not all blocks have a collision shape, like all plants/farmable blocks, which do have a visual shape that can be interacted with, but don't have a collision one;
-     * other have a collision shape that exceeds their visual one, like fences, which have a height of 1.0 block visually, but 1.5 collision-wise and such. </strong> <br>
+     * others have a collision shape that exceeds their visual one, like fences, which have a height of 1.0 block visually, but 1.5 collision-wise and such. </strong> <br>
      * Most of the time, the collision shape will be the same as its visual shape, but not always. <br>
-     * To check for any divergence, use {@link #isCollisionSameVisual(BlockCache, W, int, int, int)}. <br>
+     * To check for any divergence, use {@link #isHitBoxSameAsCollisionBox(BlockCache, W, int, int, int)}. <br>
      * 
      * @param blockCache The block cache.
      * @param world The world.
@@ -37,10 +37,10 @@ public interface ShapeModel<W> {
      *         {minX, minY, minZ, maxX, maxY, maxZ, ...} for each box in the shape.
      *         Coordinates are in the range [0.0, 1.0].
      */
-    public double[] getShape(BlockCache blockCache, W world, int x, int y, int z);
+    public double[] getCollisionShape(BlockCache blockCache, W world, int x, int y, int z);
     
     /**
-     * Tell if collision shape is the same as visual shape <br>
+     * Checks if the hitbox of this block is the same as its collision box.<br>
      * 
      * @param blockCache
      * @param world
@@ -49,12 +49,12 @@ public interface ShapeModel<W> {
      * @param z
      * @return if true
      */
-    public boolean isCollisionSameVisual(BlockCache blockCache, W world, int x, int y, int z);
+    public boolean isHitBoxSameAsCollisionBox(BlockCache blockCache, W world, int x, int y, int z);
     
     /**
      * Get the visual shape of the block at the given position. <br>
      * Call this method if dealing with visual interactions, like ray tracing for line of sight, block targeting, etc. <br>
-     * @See {@link #getShape(BlockCache, W, int, int, int)} for collision shape. <br>
+     * @See {@link #getCollisionShape(BlockCache, W, int, int, int)} for collision shape. <br>
      * 
      * @param blockCache
      * @param world
@@ -63,7 +63,7 @@ public interface ShapeModel<W> {
      * @param z
      * @return
      */
-    public double[] getVisualShape(BlockCache blockCache, W world, int x, int y, int z);
+    public double[] getHitBoxShape(BlockCache blockCache, W world, int x, int y, int z);
 
     /**
      * Allow faking data.

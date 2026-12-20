@@ -53,7 +53,7 @@ public class BukkitCauldron implements BukkitShapeModel {
     }
 
     @Override
-    public double[] getShape(BlockCache blockCache, World world, int x, int y, int z) {
+    public double[] getCollisionShape(BlockCache blockCache, World world, int x, int y, int z) {
         IPlayerData pData = blockCache.getPlayerData();
         if (pData != null) {
             if (pData.getClientVersion().isLowerThan(ClientVersion.V_1_13)) {
@@ -71,13 +71,13 @@ public class BukkitCauldron implements BukkitShapeModel {
     }
 
     @Override
-    public double[] getVisualShape(BlockCache blockCache, World world, int x, int y, int z) {
+    public double[] getHitBoxShape(BlockCache blockCache, World world, int x, int y, int z) {
         return new double[] {0.0, 0.1875, 0.0, 1.0, 1.0, 1.0};
         //return getShape(blockCache, world, x, y, z);
     }
 
     @Override
-    public boolean isCollisionSameVisual(BlockCache blockCache, World world, int x, int y, int z) {
+    public boolean isHitBoxSameAsCollisionBox(BlockCache blockCache, World world, int x, int y, int z) {
         // Should be true, but current implementation of Visible check of NCP can't do complex ray-trace for performance wise
         return false;
     }
