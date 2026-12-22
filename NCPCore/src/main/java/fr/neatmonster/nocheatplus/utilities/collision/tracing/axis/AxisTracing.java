@@ -22,6 +22,7 @@ import fr.neatmonster.nocheatplus.utilities.collision.Axis;
 import fr.neatmonster.nocheatplus.utilities.collision.BlockPositionContainer;
 import fr.neatmonster.nocheatplus.utilities.collision.tracing.ICollideBlocks;
 import fr.neatmonster.nocheatplus.utilities.collision.tracing.ISetMargins;
+import fr.neatmonster.nocheatplus.utilities.math.MathUtil;
 
 /**
  * Similar to ray-tracing, attempt to model how the client processes move vs.
@@ -260,9 +261,9 @@ public abstract class AxisTracing implements ICollideBlocks, ISetMargins {
             iEndY = Location.locToBlock(yEnd) - 1;
         }
         final int iMinX = Location.locToBlock(xMin);
-        final int iMaxX = Location.locToBlock(xMax);
+        final int iMaxX = MathUtil.ceil(xMax);
         final int iMinZ = Location.locToBlock(zMin);
-        final int iMaxZ = Location.locToBlock(zMax);
+        final int iMaxZ = MathUtil.ceil(zMax);
         final int iStartY = Location.locToBlock(yStart);
         axisStep = 0;
         for (int y = iStartY; y != iEndY; y += increment) {
@@ -314,9 +315,9 @@ public abstract class AxisTracing implements ICollideBlocks, ISetMargins {
             iEndX = Location.locToBlock(xEnd) - 1;
         }
         final int iMinY = Location.locToBlock(yMin);
-        final int iMaxY = Location.locToBlock(yMax);
+        final int iMaxY = MathUtil.ceil(yMax);
         final int iMinZ = Location.locToBlock(zMin);
-        final int iMaxZ = Location.locToBlock(zMax);
+        final int iMaxZ = MathUtil.ceil(zMax);
         final int iStartX = Location.locToBlock(xStart);
         axisStep = 0;
         for (int x = iStartX; x != iEndX; x += increment) {
@@ -368,9 +369,9 @@ public abstract class AxisTracing implements ICollideBlocks, ISetMargins {
             iEndZ = Location.locToBlock(zEnd - 1);
         }
         final int iMinY = Location.locToBlock(yMin);
-        final int iMaxY = Location.locToBlock(yMax);
+        final int iMaxY = MathUtil.ceil(yMax);
         final int iMinX = Location.locToBlock(xMin);
-        final int iMaxX = Location.locToBlock(xMax);
+        final int iMaxX = MathUtil.ceil(xMax);
         final int iStartZ = Location.locToBlock(zStart);
         axisStep = 0;
         final boolean checkInitiallyColliding = shouldCheckForIgnoredBlocks();

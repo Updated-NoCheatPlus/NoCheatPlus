@@ -370,6 +370,8 @@ public class BridgeMaterial {
 
     public static final Material WHEAT_CROPS = getFirstNotNull("crops", "wheat"); // Reversed
 
+    public static final Material ROSE_BUSH = getFirst("red_rose", "rose_bush");
+
     private static void getBySuffix(final String suffix, final AlmostBoolean isBlock, 
             final SimpleCharPrefixTree excludePrefixTree, final Set<Material> res) {
         for (final Entry<String, Material> entry : all.entrySet()) {

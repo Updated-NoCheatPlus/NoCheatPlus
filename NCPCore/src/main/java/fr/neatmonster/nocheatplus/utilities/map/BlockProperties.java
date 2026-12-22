@@ -3798,13 +3798,13 @@ public class BlockProperties {
     public static final boolean collides(final BlockCache access, final double minX, final double minY, final double minZ, 
                                          final double maxX, final double maxY, final double maxZ, final long flags) {
         final int iMinX = Location.locToBlock(minX);
-        final int iMaxX = Location.locToBlock(maxX);
+        final int iMaxX = MathUtil.ceil(maxX);
         // At least find fences etc. if searched for.
         // TODO: BlockFlags.F_HEIGHT150 could also be ground etc., more consequent might be to always use or flag it.
         final int iMinY = Location.locToBlock(minY - ((flags & BlockFlags.F_HEIGHT150) != 0 ? 0.5 : 0));
-        final int iMaxY = Math.min(Location.locToBlock(maxY), access.getMaxBlockY());
+        final int iMaxY = Math.min(MathUtil.ceil(maxY), access.getMaxBlockY());
         final int iMinZ = Location.locToBlock(minZ);
-        final int iMaxZ = Location.locToBlock(maxZ);
+        final int iMaxZ = MathUtil.ceil(maxZ);
         for (int x = iMinX; x <= iMaxX; x++) {
             for (int z = iMinZ; z <= iMaxZ; z++) {
                 IBlockCacheNode nodeAbove = null;
@@ -3896,11 +3896,11 @@ public class BlockProperties {
                                               final double maxX, final double maxY, final double maxZ, 
                                               final Material id) {
         final int iMinX = Location.locToBlock(minX);
-        final int iMaxX = Location.locToBlock(maxX);
+        final int iMaxX = MathUtil.ceil(maxX);
         final int iMinY = Location.locToBlock(minY - ((BlockFlags.getBlockFlags(id) & BlockFlags.F_HEIGHT150) != 0 ? 0.5 : 0));
-        final int iMaxY = Math.min(Location.locToBlock(maxY), access.getMaxBlockY());
+        final int iMaxY = Math.min(MathUtil.ceil(maxY), access.getMaxBlockY());
         final int iMinZ = Location.locToBlock(minZ);
-        final int iMaxZ = Location.locToBlock(maxZ);
+        final int iMaxZ = MathUtil.ceil(maxZ);
         final long flags = BlockFlags.getBlockFlags(id);
         for (int x = iMinX; x <= iMaxX; x++) {
             for (int z = iMinZ; z <= iMaxZ; z++) {
@@ -4249,15 +4249,15 @@ public class BlockProperties {
                                            final long ignoreFlags) {
         final int maxBlockY = access.getMaxBlockY();
         final int iMinX = Location.locToBlock(minX);
-        final int iMaxX = Location.locToBlock(maxX);
+        final int iMaxX = MathUtil.ceil(maxX);
         final int iMinY = Location.locToBlock(minY - 0.5);
         if (iMinY > maxBlockY) {
             return false;
         }
         // iteration max block y, world max block y)
-        final int iMaxY = Math.min(Location.locToBlock(maxY), maxBlockY);
+        final int iMaxY = Math.min(MathUtil.ceil(maxY), maxBlockY);
         final int iMinZ = Location.locToBlock(minZ);
-        final int iMaxZ = Location.locToBlock(maxZ);
+        final int iMaxZ = MathUtil.ceil(maxZ);
         for (int x = iMinX; x <= iMaxX; x++) {
             for (int z = iMinZ; z <= iMaxZ; z++) {
                 IBlockCacheNode nodeAbove = null; // (Lazy fetch/update only.)
@@ -4438,11 +4438,11 @@ public class BlockProperties {
                                                 final double minX, final double minY, final double minZ, 
                                                 final double maxX, final double maxY, final double maxZ) {
         final int iMinX = Location.locToBlock(minX);
-        final int iMaxX = Location.locToBlock(maxX);
+        final int iMaxX = MathUtil.ceil(maxX);
         final int iMinY = Location.locToBlock(minY);
-        final int iMaxY = Location.locToBlock(maxY);
+        final int iMaxY = MathUtil.ceil(maxY);
         final int iMinZ = Location.locToBlock(minZ);
-        final int iMaxZ = Location.locToBlock(maxZ);
+        final int iMaxZ = MathUtil.ceil(maxZ);
         //      NCPAPIProvider.getNoCheatPlusAPI().getLogManager().debug(Streams.TRACE_FILE, "*** collect flags check size: " + ((iMaxX - iMinX + 1) * (iMaxY - iMinY + 1) * (iMaxZ - iMinZ + 1)));
         long flags = 0;
         for (int x = iMinX; x <= iMaxX; x++) {
@@ -4729,11 +4729,11 @@ public class BlockProperties {
                                               final double minX, final double minY, final double minZ,
                                               final double maxX, final double maxY, final double maxZ) {
         final int iMinX = Location.locToBlock(minX);
-        final int iMaxX = Location.locToBlock(maxX);
+        final int iMaxX = MathUtil.ceil(maxX);
         final int iMinY = Location.locToBlock(minY);
-        final int iMaxY = Location.locToBlock(maxY);
+        final int iMaxY = MathUtil.ceil(maxY);
         final int iMinZ = Location.locToBlock(minZ);
-        final int iMaxZ = Location.locToBlock(maxZ);
+        final int iMaxZ = MathUtil.ceil(maxZ);
         for (int x = iMinX; x <= iMaxX; x++) {
             for (int z = iMinZ; z <= iMaxZ; z++) {
                 for (int y = iMinY; y <= iMaxY; y++) {
@@ -4774,11 +4774,11 @@ public class BlockProperties {
                                                             final BlockPositionContainer results) {
         int added = 0;
         final int iMinX = Location.locToBlock(minX);
-        final int iMaxX = Location.locToBlock(maxX);
+        final int iMaxX = MathUtil.ceil(maxX);
         final int iMinY = Location.locToBlock(minY);
-        final int iMaxY = Location.locToBlock(maxY);
+        final int iMaxY = MathUtil.ceil(maxY);
         final int iMinZ = Location.locToBlock(minZ);
-        final int iMaxZ = Location.locToBlock(maxZ);
+        final int iMaxZ = MathUtil.ceil(maxZ);
         for (int x = iMinX; x <= iMaxX; x++) {
             for (int z = iMinZ; z <= iMaxZ; z++) {
                 for (int y = iMinY; y <= iMaxY; y++) {

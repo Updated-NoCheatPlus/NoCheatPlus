@@ -265,6 +265,8 @@ public class PlayerMoveData extends MoveData {
     /** This move was an actual jump, as intended in its most common sense (jumping from the ground by pressing the space bar). */
     public boolean isJump;
     
+    public boolean slidingDown;
+    
     /** Highly uncertain movement: player might step up with this movement; we cannot know for sure. Set with lost-ground couldstep */
     public boolean couldStepUp;
 
@@ -391,6 +393,7 @@ public class PlayerMoveData extends MoveData {
         bunnyHop = false;
         isStepUp = false;
         isJump = false;
+        slidingDown = false;
         couldStepUp = false;
         hasClientFromOnGround = false;
         hasClientToOnGround = false;

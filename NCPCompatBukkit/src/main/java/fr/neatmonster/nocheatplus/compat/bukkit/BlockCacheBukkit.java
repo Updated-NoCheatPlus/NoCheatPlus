@@ -152,10 +152,9 @@ public class BlockCacheBukkit extends BlockCache {
     public double[] fetchBounds(final int x, final int y, final int z){
         Material mat = getType(x, y, z);
         long flags = BlockFlags.getBlockFlags(mat);
-        if (flags == BlockFlags.F_IGN_PASSABLE_CHECK) {
+        if ((flags & BlockFlags.F_IGN_PASSABLE_CHECK) != 0) {
             return null;
         }
-        // TODO: Want to maintain a list with manual entries or at least half / full blocks ?
         // Always return full bounds, needs extra adaption to BlockProperties (!).
         return new double[]{0D, 0D, 0D, 1D, 1D, 1D};
     }
@@ -200,17 +199,13 @@ public class BlockCacheBukkit extends BlockCache {
     public double[] fetchVisualBounds(int x, int y, int z) {
         Material mat = getType(x, y, z);
         long flags = BlockFlags.getBlockFlags(mat);
-        if (flags == BlockFlags.F_IGN_PASSABLE_CHECK) {
-            return null;
-        }
-        // TODO: Want to maintain a list with manual entries or at least half / full blocks ?
-        // Always return full bounds, needs extra adaption to BlockProperties (!).
+        if ((flags & BlockFlags.FULL_BOUNDS) == 0) return null;
         return new double[]{0D, 0D, 0D, 1D, 1D, 1D};
     }
 
     @Override
     public boolean isCollisionSameVisual(int x, int y, int z) {
-        return true;
+        return false;
     }
 
     @Override

@@ -489,12 +489,18 @@ public class RichEntityLocation extends RichBoundsLocation {
     public boolean isSlidingDown() {
         final IPlayerData pData = DataManager.getPlayerDataForEntity(entity, passengerUtil);
         final MovingData data = pData.getGenericInstance(MovingData.class);
-        final PlayerMoveData playerMove = data.playerMoves.getCurrentMove();
-        final VehicleMoveData vehicleMove = data.vehicleMoves.getCurrentMove();
-        final double yDistance = entity instanceof Player ? playerMove.motionYAtStepOn : vehicleMove.yDistance;
+        final PlayerMoveData currentPlayerMove = data.playerMoves.getCurrentMove();
+        final VehicleMoveData currentvehicleMove = data.vehicleMoves.getCurrentMove();
+        final PlayerMoveData pastPlayerMove = data.playerMoves.getFirstPastMove();
+        //final VehicleMoveData pastvehicleMove = data.vehicleMoves.getCurrentMove();
+        final double yDistance = entity instanceof Player ? currentPlayerMove.motionYAtStepOn : currentvehicleMove.yDistance;
         if (GenericVersion.isLowerThan(entity, "1.15")) {
             // This mechanic was introduced in 1.15 alongside honey blocks
             return false;
+        }
+        final boolean isNew = GenericVersion.isAtLeast(entity, "1.21.9");
+        if (isNew && pastPlayerMove.slidingDown) {
+            return true;
         }
         if (isOnGround()) {
             // Not sliding, clearly.
@@ -518,8 +524,9 @@ public class RichEntityLocation extends RichBoundsLocation {
         }
         // Finally, test for collision
         // (This is not pure vanilla logic, but seems to be replicate it well enough.)
-        // IDK why have to add 0.0625!!!
-        return isNextTo(0.0625, 0.4375, BlockFlags.F_STICKY);
+        final boolean result = isNextTo(0.0, 0.4375, BlockFlags.F_STICKY);
+        if (isNew && result) currentPlayerMove.slidingDown = result;
+        return result;
     }
 
     /**

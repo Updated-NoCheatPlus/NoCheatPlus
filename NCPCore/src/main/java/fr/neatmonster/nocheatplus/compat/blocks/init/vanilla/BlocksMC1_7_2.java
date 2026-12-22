@@ -24,6 +24,7 @@ import fr.neatmonster.nocheatplus.config.ConfigFile;
 import fr.neatmonster.nocheatplus.config.ConfigManager;
 import fr.neatmonster.nocheatplus.config.WorldConfigProvider;
 import fr.neatmonster.nocheatplus.logging.StaticLog;
+import fr.neatmonster.nocheatplus.utilities.map.BlockFlags;
 
 
 @SuppressWarnings("deprecation")
@@ -50,6 +51,10 @@ public class BlocksMC1_7_2 implements BlockPropertiesSetup{
         BlockInit.setAsIfExists("PACKED_ICE", Material.ICE);
 
         BlockInit.setAsIfExists("DOUBLE_PLANT", BridgeMaterial.DANDELION);
+        if (BridgeMaterial.TALL_GRASS != null) {
+            BlockFlags.addFlags(BridgeMaterial.TALL_GRASS, BlockFlags.FULL_BOUNDS);
+            BlockFlags.addFlags(BridgeMaterial.ROSE_BUSH, BlockFlags.FULL_BOUNDS);
+        }
 
         ConfigFile config = ConfigManager.getConfigFile();
         if (config.getBoolean(ConfPaths.BLOCKBREAK_DEBUG, config.getBoolean(ConfPaths.CHECKS_DEBUG, false)))

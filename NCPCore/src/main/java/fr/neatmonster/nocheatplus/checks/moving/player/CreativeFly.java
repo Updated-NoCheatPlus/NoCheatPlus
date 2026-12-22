@@ -93,8 +93,6 @@ public class CreativeFly extends Check {
         final double yDistance = thisMove.yDistance;
         final double hDistance = thisMove.hDistance;
         final boolean flying = gameMode == BridgeMisc.GAME_MODE_SPECTATOR || player.isFlying();
-        final double scanYOnGround = Math.max(cc.yOnGround, cc.noFallyOnGround);
-        MovingUtil.prepareFullCheck(from, to, thisMove, scanYOnGround, lastMove.toIsValid ? lastMove.to : null, !cc.trackBlockMove || useBlockChangeTracker);
         // Lost ground, if set so.
         if (model.getGround()) {
             LostGround.runLostGroundChecks(player, from, to, hDistance, yDistance, lastMove, data, cc, useBlockChangeTracker ? blockChangeTracker : null, tags);

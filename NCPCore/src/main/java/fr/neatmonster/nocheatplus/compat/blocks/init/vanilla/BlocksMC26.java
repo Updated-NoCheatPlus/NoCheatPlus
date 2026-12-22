@@ -86,7 +86,7 @@ public class BlocksMC26 implements BlockPropertiesSetup {
             BlockFlags.setFlagsAs("CHISELED_SOULSHALE", Material.STONE);
             BlockProperties.setBlockProps("ICE_CRYSTAL", new BlockProperties.BlockProps(BlockProperties.woodPickaxe, 1.5f, true));
             BlockFlags.setBlockFlags("ICE_CRYSTAL", BlockFlags.F_GROUND);
-            BlockProperties.setBlockProps("ICICLE", new BlockProperties.BlockProps(BlockProperties.woodPickaxe, 0.5f, true));
+            BlockProperties.setBlockProps("ICICLE", new BlockProperties.BlockProps(BlockProperties.woodPickaxe, 0.5f, false));
                 
         }
         if (config.getBoolean(ConfPaths.BLOCKBREAK_DEBUG, config.getBoolean(ConfPaths.CHECKS_DEBUG, false)))

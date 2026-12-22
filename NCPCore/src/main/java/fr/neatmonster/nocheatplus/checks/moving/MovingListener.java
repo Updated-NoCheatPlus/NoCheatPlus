@@ -124,6 +124,7 @@ import fr.neatmonster.nocheatplus.utilities.map.BlockFlags;
 import fr.neatmonster.nocheatplus.utilities.map.BlockProperties;
 import fr.neatmonster.nocheatplus.utilities.map.MapUtil;
 import fr.neatmonster.nocheatplus.utilities.map.MaterialUtil;
+import fr.neatmonster.nocheatplus.utilities.math.MathUtil;
 import fr.neatmonster.nocheatplus.utilities.math.TrigUtil;
 import fr.neatmonster.nocheatplus.utilities.moving.AuxMoving;
 import fr.neatmonster.nocheatplus.utilities.moving.Magic;
@@ -1278,7 +1279,9 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         // Debug.                 //
         ////////////////////////////
         if (debug) {
-            outputMoveDebug(player, moveInfo.from, moveInfo.to, Math.max(cc.noFallyOnGround, cc.yOnGround), mcAccess.getHandle());
+            final double scanYOnGround = Math.max(cc.noFallyOnGround, cc.yOnGround);
+            MovingUtil.prepareFullCheck(moveInfo.from, moveInfo.to, thisMove, scanYOnGround, lastMove.toIsValid ? lastMove.to : null);
+            outputMoveDebug(player, moveInfo.from, moveInfo.to, scanYOnGround, mcAccess.getHandle());
         }
         
         ////////////////////////////////////////////////////
@@ -1353,9 +1356,6 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         if (hasPacketJumpAmplifier) {
             thisMove.jumpAmplifierCandidates = toPacket.getJumpAmplifierCandidates();
         }
-        if (jumpAmplifier > data.jumpAmplifier || hasPacketJumpAmplifier && pFrom.isOnGround()) {
-            data.jumpAmplifier = jumpAmplifier;
-        }
 
         ////////////////////////////////////
         // Check which fly check to use.  //
@@ -1417,6 +1417,11 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         
         // 4: Pre-checks relevant to Sf or Cf.
         if (checkSf || checkCf) {
+            final double scanYOnGround = Math.max(cc.noFallyOnGround, cc.yOnGround);
+            MovingUtil.prepareFullCheck(pFrom, pTo, thisMove, scanYOnGround, lastMove.toIsValid ? lastMove.to : null);
+            if (jumpAmplifier > data.jumpAmplifier || hasPacketJumpAmplifier && pFrom.isOnGround()) {
+                data.jumpAmplifier = jumpAmplifier;
+            }
             previousSetBackY = data.hasSetBack() ? data.getSetBackY() : Double.NEGATIVE_INFINITY;
             MovingUtil.checkSetBack(player, pFrom, data, pData, this); // Ensure we have a set back set.
 
@@ -1486,23 +1491,19 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         ////////////////////////////////////////////////////////////////////////
         // 1: SurvivalFly first
         if (checkSf) {
-            // 1.1: Prepare from, to, thisMove for full checking.
-            // TODO: Could further differentiate if really needed to (newTo / NoFall).
-            final double scanYOnGround = Math.max(cc.noFallyOnGround, cc.yOnGround);
-            MovingUtil.prepareFullCheck(pFrom, pTo, thisMove, scanYOnGround, lastMove.toIsValid ? lastMove.to : null, !cc.trackBlockMove || useBlockChangeTracker);
 
-            // 1.3: Actual check.
+            // 1.1: Actual check.
             // Only check if passable has not already set back.
             if (newTo == null) {
                 newTo = survivalFly.check(player, pFrom, pTo, multiMoveCount, data, cc, pData, tick, time, useBlockChangeTracker, isNormalOrPacketSplitMove);
             }
             
-            // 1.4: Only check NoFall, if not already vetoed.
+            // 1.2: Only check NoFall, if not already vetoed.
             if (checkNf) {
                 checkNf = noFall.isEnabled(player, pData);
             }
             
-            // 1.5: Hover subcheck.
+            // 1.3: Hover subcheck.
             if (newTo == null) {
                 // TODO: Could reset for from-on-ground as well, for not too big moves.
                 if (cc.sfHoverCheck && !(lastMove.toIsValid && lastMove.to.extraPropertiesValid && lastMove.to.onGroundOrResetCond) && !pTo.isOnGround()) {
@@ -1721,9 +1722,9 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
                                                final boolean debug, final MovingData data, final MovingConfig cc, 
                                                final UUID worldId, final boolean searchBelow) {
         final int iMinX = Location.locToBlock(from.getMinX());
-        final int iMaxX = Location.locToBlock(from.getMaxX());
+        final int iMaxX = MathUtil.ceil(from.getMaxX());
         final int iMinZ = Location.locToBlock(from.getMinZ());
-        final int iMaxZ = Location.locToBlock(from.getMaxZ());
+        final int iMaxZ = MathUtil.ceil(from.getMaxZ());
         final int belowY = from.getBlockY() - (searchBelow ? 1 : 0);
         for (int x = iMinX; x <= iMaxX; x++) {
             for (int z = iMinZ; z <= iMaxZ; z++) {

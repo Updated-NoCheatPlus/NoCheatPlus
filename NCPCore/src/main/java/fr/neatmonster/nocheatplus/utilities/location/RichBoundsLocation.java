@@ -438,6 +438,7 @@ public class RichBoundsLocation implements IGetBukkitLocation, IGetBlockPosition
             if (notOnGroundMaxY == Double.MIN_VALUE) {
                 notOnGroundMaxY = data.mediumNotOnGroundMaxY;
             }
+            onGround = data.onGround;
         }
         if (onClimbable == null) onClimbable = data.onClimbable;
         if (inWeb == null) inWeb = data.inWeb;
@@ -910,7 +911,7 @@ public class RichBoundsLocation implements IGetBukkitLocation, IGetBlockPosition
             if (blockFlags != null && (blockFlags & BlockFlags.F_BERRY_BUSH) == 0) {
                 inBerryBush = false;
             }
-            else inBerryBush = isInside(BlockFlags.F_BERRY_BUSH);
+            else inBerryBush = isInsideIgnoreBounds(BlockFlags.F_BERRY_BUSH);
         }
         return inBerryBush;
     }
@@ -1055,7 +1056,6 @@ public class RichBoundsLocation implements IGetBukkitLocation, IGetBlockPosition
         return BlockProperties.isRails(getBlockType()) || y - blockY < 0.3625 && BlockProperties.isAscendingRails(getBlockTypeBelow(), getData(blockX, blockY - 1, blockZ));
     }
     
-
     /**
      * Checks if the thing is on ground, including entities (RichEntityLocation) such as Boat.
      * 

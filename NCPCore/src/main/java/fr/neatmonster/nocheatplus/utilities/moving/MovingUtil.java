@@ -342,7 +342,7 @@ public class MovingUtil {
 
 
     public static void prepareFullCheck(final RichBoundsLocation from, final RichBoundsLocation to, final MoveData thisMove, final double yOnGround) {
-        prepareFullCheck(from, to, thisMove, yOnGround, null, true);
+        prepareFullCheck(from, to, thisMove, yOnGround, null);
     }
 
     /**
@@ -350,9 +350,9 @@ public class MovingUtil {
      * @param blocksChanged true when the block tracker is off or saw a change around this move
      */
     public static void prepareFullCheck(final RichBoundsLocation from, final RichBoundsLocation to, final MoveData thisMove, final double yOnGround,
-                                        final LocationData previousTo, final boolean blocksChanged) {
+                                        final LocationData previousTo) {
         // Same position and box as the previous destination: the block scan already happened, and blocks have not changed.
-        if (!blocksChanged && canReuseMedium(from, previousTo, yOnGround)) {
+        if (canReuseMedium(from, previousTo, yOnGround)) {
             from.adoptFetchedMedium(previousTo);
         }
         else {

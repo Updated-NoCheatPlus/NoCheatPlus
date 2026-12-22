@@ -44,6 +44,7 @@ public class BukkitGate implements BukkitShapeModel {
         final Block block = world.getBlockAt(x, y, z);
         final BlockState state = block.getState();
         final BlockData blockData = state.getBlockData();
+        if (blockData instanceof Openable && ((Openable) blockData).isOpen()) return null;
         if (blockData instanceof Directional) {
             switch (((Directional) blockData).getFacing()) {
                 case WEST:
@@ -63,22 +64,33 @@ public class BukkitGate implements BukkitShapeModel {
 
     @Override
     public double[] getHitBoxShape(BlockCache blockCache, World world, int x, int y, int z) {
-        return getCollisionShape(blockCache, world, x, y, z);
+        final Block block = world.getBlockAt(x, y, z);
+        final BlockState state = block.getState();
+        final BlockData blockData = state.getBlockData();
+        if (blockData instanceof Directional) {
+            switch (((Directional) blockData).getFacing()) {
+                case WEST:
+                    return new double[] {minXZ, 0.0, 0.0, maxXZ, height, 1.0};
+                case EAST:
+                    return new double[] {minXZ, 0.0, 0.0, maxXZ, height, 1.0};
+                case NORTH:
+                    return new double[] {0.0, 0.0, minXZ, 1.0, height, maxXZ};
+                case SOUTH:
+                    return new double[] {0.0, 0.0, minXZ, 1.0, height, maxXZ};
+                default:
+                    break;
+            }
+        }
+        return new double[] {0.0, 0.0, 0.0, 1.0, 1.0, 1.0};
     }
 
     @Override
     public int getFakeData(final BlockCache blockCache, final World world, final int x, final int y, final int z) {
-        final Block block = world.getBlockAt(x, y, z);
-        final BlockState state = block.getState();
-        final BlockData blockData = state.getBlockData();
-        if (blockData instanceof Openable) {
-            return ((Openable) blockData).isOpen() ? 0x4 : 0;
-        }
         return 0;
     }
 
     @Override
     public boolean isHitBoxSameAsCollisionBox(BlockCache blockCache, World world, int x, int y, int z) {
-        return true;
+        return false;
     }
 }

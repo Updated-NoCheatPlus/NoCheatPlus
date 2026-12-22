@@ -1323,6 +1323,10 @@ public class SurvivalFly extends Check {
             thisMove.collideX = thisMove.xAllowedDistance != collisionVector.getX();
             thisMove.collideZ = thisMove.zAllowedDistance != collisionVector.getZ();
             thisMove.collidesHorizontally = thisMove.collideX || thisMove.collideZ;
+            if (thisMove.yDistanceBeforeCollide != collisionVector.getY() && thisMove.yDistanceBeforeCollide < 0.0 && !toOnGround) {
+                // Fix step, move on cauldron/hopper surface. Need new cached "from" mechanic to work
+                thisMove.to.onGround = true;
+            }
             // Set speed.
             thisMove.xAllowedDistance = collisionVector.getX();
             thisMove.zAllowedDistance = collisionVector.getZ();
@@ -1572,6 +1576,10 @@ public class SurvivalFly extends Check {
                     thisMove.collideZ = collideZ[i];
                     thisMove.collidesHorizontally = thisMove.collideX || thisMove.collideZ;
                     thisMove.negligibleHorizontalCollision = thisMove.collidesHorizontally && CollisionUtil.isHorizontalCollisionNegligible(new Vector(xTheoreticalDistance[i], thisMove.yDistance, zTheoreticalDistance[i]), to, theorInputs[i].getStrafe(), theorInputs[i].getForward(), trigver);
+                    if (collideY[i] && thisMove.yDistanceBeforeCollide < 0.0 && !toOnGround) {
+                        // Fix step, move on cauldron/hopper surface. Need new cached "from" mechanic to work
+                        thisMove.to.onGround = true;
+                    }
                     break;
                 }
             }

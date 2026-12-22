@@ -417,7 +417,7 @@ public class CombinedListener extends CheckListener implements JoinLeaveListener
             else {
                 final int ticks = cc.invulnerableInitialTicksJoin >= 0 ? cc.invulnerableInitialTicksJoin : invulnerableTicks;
                 data.invulnerableTick = TickTask.getTick() + ticks;
-                mcAccess.getHandle().setInvulnerableTicks(player, 0);
+                //mcAccess.getHandle().setInvulnerableTicks(player, 0);
             }
         }
         // Needed because a player may log in and be already crouching or crawling due to accessibility features..
