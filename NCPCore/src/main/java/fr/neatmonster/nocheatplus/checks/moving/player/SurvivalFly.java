@@ -96,14 +96,7 @@ public class SurvivalFly extends Check {
     private final BlockChangeTracker blockChangeTracker;
     
     private final IGenericInstanceHandle<IAttributeAccess> attributeAccess = NCPAPIProvider.getNoCheatPlusAPI().getGenericInstanceHandle(IAttributeAccess.class);
-    
-    /**
-     * The vertical component of liquid push (water/lava).
-     * This is computed in hdistrel and then used by vidstrel to avoid having to call the getLiquidPush() method twice.
-     * When computing the horizontal liquid push, the way Mojang coded the function to get the liquid's flowing force
-     * to calculate horizontal speed with, also affects the vertical speed (See comment in {@link fr.neatmonster.nocheatplus.utilities.location.RichEntityLocation#getFlowForceVector(int, int, int, long)}.
-     */
-    private double verticalLiquidPushComponent = 0.0;
+
     /**
      * Motion is client base but fall damage calculation is server side, do set if server has SupportingBlock. 
      * RichEntityLocation automatically decide to use SupportingBlock on client side.
@@ -239,11 +232,14 @@ public class SurvivalFly extends Check {
                 }
             }
         }
-        // Pass B: physics failed — retry with queued knockback/explosion at NCP velocity insertion points.
+        // Pass B: retry with queued knockback/explosion. Also run when the move already passed, so a
+        // velocity the client used is consumed instead of stacking onto the next impulse.
         boolean velocityPassBAttempted = false;
-        if (hDistanceAboveLimit > 0.0 || yDistanceAboveLimit > 0.0) {
-            final java.util.List<VelocityApplicator.PendingApplication> velocityAlternatives =
-                    VelocityApplicator.peekDueAlternativesWithLag(data, tick, cc);
+        final boolean passedWithoutVelocity = hDistanceAboveLimit <= 0.0 && yDistanceAboveLimit <= 0.0;
+        final java.util.List<VelocityApplicator.PendingApplication> velocityAlternatives =
+                VelocityApplicator.peekDueAlternativesWithLag(data, tick, cc);
+        if (!velocityAlternatives.isEmpty()) {
+            final boolean velocityDebug = debug && !passedWithoutVelocity;
             for (final VelocityApplicator.PendingApplication velocityPending : velocityAlternatives) {
                 velocityPassBAttempted = true;
                 tags.remove("vel_applied");
@@ -251,7 +247,7 @@ public class SurvivalFly extends Check {
                 data.survivalFlyVelocityPass = true;
                 data.survivalFlyVelocityPending = velocityPending;
                 thisMove.activeVelocityDebug = velocityPending.formatDebugLine();
-                resGlide = processGliding(from, to, pData, data, player, isNormalOrPacketSplitMove, fromOnGround, toOnGround, debug, false);
+                resGlide = processGliding(from, to, pData, data, player, isNormalOrPacketSplitMove, fromOnGround, toOnGround, velocityDebug, false);
                 if (Bridge1_9.isGliding(player)) {
                     hAllowedDistance = resGlide[0];
                     hDistanceAboveLimit = resGlide[1];
@@ -259,15 +255,15 @@ public class SurvivalFly extends Check {
                     yDistanceAboveLimit = resGlide[3];
                 } else {
                     //NOTE: vDistRel is performed first so thisMove.yDistanceBeforeCollide updated!
-                    final double[] vRes = vDistRel(player, from, fromOnGround, resetFrom, to, toOnGround, resetTo, thisMove.yDistance, isNormalOrPacketSplitMove, lastMove, data, pData, false, debug, useBlockChangeTracker);
+                    final double[] vRes = vDistRel(player, from, fromOnGround, resetFrom, to, toOnGround, resetTo, thisMove.yDistance, isNormalOrPacketSplitMove, lastMove, data, pData, false, velocityDebug, useBlockChangeTracker);
                     yAllowedDistance = vRes[0];
                     yDistanceAboveLimit = vRes[1];
-                    final double[] hRes = prepareSpeedEstimation(from, to, pData, player, data, thisMove, lastMove, fromOnGround, toOnGround, debug, isNormalOrPacketSplitMove, false, false);
+                    final double[] hRes = prepareSpeedEstimation(from, to, pData, player, data, thisMove, lastMove, fromOnGround, toOnGround, velocityDebug, isNormalOrPacketSplitMove, false, false);
                     hAllowedDistance = hRes[0];
                     hDistanceAboveLimit = hRes[1];
                     if ((hDistanceAboveLimit > 0.0 || yDistanceAboveLimit > 0.0)
                         && (thisMove.glideStopUnacked || cData.wasGliding)) {
-                        final double[] clientGlide = tryUnackedGlide(from, to, pData, data, player, isNormalOrPacketSplitMove, unackedGlideFromGround, toOnGround, debug, false);
+                        final double[] clientGlide = tryUnackedGlide(from, to, pData, data, player, isNormalOrPacketSplitMove, unackedGlideFromGround, toOnGround, velocityDebug, false);
                         if (clientGlide != null) {
                             hAllowedDistance = clientGlide[0];
                             hDistanceAboveLimit = clientGlide[1];
@@ -278,15 +274,52 @@ public class SurvivalFly extends Check {
                     }
                 }
                 data.survivalFlyVelocityPass = false;
-                if (hDistanceAboveLimit <= 0.0 && yDistanceAboveLimit <= 0.0) {
+                final boolean velocityMatched = passedWithoutVelocity
+                        ? velocityExplainsMove(thisMove, hAllowedDistance, yAllowedDistance)
+                        : hDistanceAboveLimit <= 0.0 && yDistanceAboveLimit <= 0.0;
+                if (velocityMatched) {
                     VelocityApplicator.confirmConsume(data, data.survivalFlyVelocityPending);
                     tags.remove("hdistrel");
                     tags.remove("vdistrel");
                     tags.add("vel_retry");
+                    hDistanceAboveLimit = 0.0;
+                    yDistanceAboveLimit = 0.0;
                     data.survivalFlyVelocityPending = null;
                     break;
                 }
                 data.survivalFlyVelocityPending = null;
+            }
+            if (passedWithoutVelocity && !tags.contains("vel_retry")) {
+                // The client has not used this velocity yet. Put the passing prediction back.
+                thisMove.activeVelocityDebug = null;
+                resGlide = processGliding(from, to, pData, data, player, isNormalOrPacketSplitMove, fromOnGround, toOnGround, false, false);
+                glidePhysics = Bridge1_9.isGliding(player);
+                if (glidePhysics) {
+                    hAllowedDistance = resGlide[0];
+                    hDistanceAboveLimit = resGlide[1];
+                    yAllowedDistance = resGlide[2];
+                    yDistanceAboveLimit = resGlide[3];
+                } else {
+                    final double[] vRes = vDistRel(player, from, fromOnGround, resetFrom, to, toOnGround, resetTo, thisMove.yDistance, isNormalOrPacketSplitMove, lastMove, data, pData, false, false, useBlockChangeTracker);
+                    yAllowedDistance = vRes[0];
+                    yDistanceAboveLimit = vRes[1];
+                    final double[] hRes = prepareSpeedEstimation(from, to, pData, player, data, thisMove, lastMove, fromOnGround, toOnGround, false, isNormalOrPacketSplitMove, false, false);
+                    hAllowedDistance = hRes[0];
+                    hDistanceAboveLimit = hRes[1];
+                    final boolean looseWalk = hDistanceAboveLimit <= 0.0 && yDistanceAboveLimit <= 0.0
+                            && Math.abs(thisMove.hDistance - hAllowedDistance) >= Magic.PREDICTION_EPSILON;
+                    if ((hDistanceAboveLimit > 0.0 || yDistanceAboveLimit > 0.0 || looseWalk)
+                        && (thisMove.glideStopUnacked || cData.wasGliding)) {
+                        final double[] clientGlide = tryUnackedGlide(from, to, pData, data, player, isNormalOrPacketSplitMove, unackedGlideFromGround, toOnGround, false, looseWalk);
+                        if (clientGlide != null) {
+                            hAllowedDistance = clientGlide[0];
+                            hDistanceAboveLimit = clientGlide[1];
+                            yAllowedDistance = clientGlide[2];
+                            yDistanceAboveLimit = clientGlide[3];
+                            glidePhysics = true;
+                        }
+                    }
+                }
             }
         }
         VelocityApplicator.updateClientDeferredState(data, velocityPassBAttempted, tags.contains("vel_retry"));
@@ -708,6 +741,12 @@ public class SurvivalFly extends Check {
             player.sendMessage(ChatColor.YELLOW + "[SurvivalFly] hdistrel: predict=" + StringUtil.fdec6.format(thisMove.hAllowedDistance) + ", actual=" + StringUtil.fdec6.format(thisMove.hDistance) + ", offset=" + StringUtil.fdec6.format(offsetH));
         }
         return new double[]{thisMove.hAllowedDistance, hDistanceAboveLimit, thisMove.yAllowedDistance, yDistanceAboveLimit};
+    }
+
+    /** True when the predicted displacement matches the move closely enough to consume a queued velocity. */
+    private static boolean velocityExplainsMove(final PlayerMoveData thisMove, final double hAllowedDistance, final double yAllowedDistance) {
+        return Math.abs(thisMove.yDistance - yAllowedDistance) < Magic.PREDICTION_EPSILON
+                && Math.abs(thisMove.hDistance - hAllowedDistance) < Magic.PREDICTION_EPSILON;
     }
 
     /**
@@ -2025,7 +2064,6 @@ public class SurvivalFly extends Check {
             if (from.isInLiquid()) {
                 Vector liquidFlowVector = from.getLiquidPushingVector(thisMove.xAllowedDistance, thisMove.zAllowedDistance, from.isInWater() ? BlockFlags.F_WATER : BlockFlags.F_LAVA);
                 thisMove.xAllowedDistance += liquidFlowVector.getX();
-                verticalLiquidPushComponent = liquidFlowVector.getY();
                 thisMove.zAllowedDistance += liquidFlowVector.getZ();
             }
             break;
@@ -2201,7 +2239,8 @@ public class SurvivalFly extends Check {
             }
             break;
         case LIQUID_EXIT:
-            if (lastMove.from.inWater && lastMove.collidesHorizontally
+            //TODO: Find version allow liquid exit in lava
+            if (lastMove.from.inLiquid && lastMove.collidesHorizontally
                 && schedule.allowsLiquidExit(!BridgeMisc.isSpaceBarImpulseKnown(player) || data.input.wasSpaceBarPressed(), 
                                              Bridge1_13.isSwimming(player))) {
                 if (yTheoreticalDistance != null) {
@@ -2214,8 +2253,8 @@ public class SurvivalFly extends Check {
             }
             break;
         case FLUID_CURRENT:
-            if (from.isInLiquid() && verticalLiquidPushComponent != 0.0) {
-                configYAllowedDistance(thisMove, yTheoreticalDistance, verticalLiquidPushComponent, Operation.ADD);
+            if (from.isInLiquid()) {
+                configYAllowedDistance(thisMove, yTheoreticalDistance, from.getLiquidPushingVector(lastMove.xDistance, lastMove.zDistance, from.isInWater() ? BlockFlags.F_WATER : BlockFlags.F_LAVA).getY(), Operation.ADD);
             }
             if (thisMove.tridentRelease.decideOptimistically()) {
                 thisMove.tridentRelease = AlmostBoolean.YES;
@@ -2656,7 +2695,7 @@ public class SurvivalFly extends Check {
             if (data.survivalFlyVelocityPass && data.survivalFlyVelocityPending != null 
                 && data.survivalFlyVelocityPending.vertical != null) {
                 final double[] ySeed = {thisMove.yAllowedDistance};
-                VelocityApplicator.applyVerticalAfterTravel(data.survivalFlyVelocityPending, lastMove.toIsValid ? lastMove.yDistance : 0.0, fromOnGround, thisMove.yDistance, data.lastGravity, ySeed, verticalCandidates);
+                VelocityApplicator.applyVerticalAfterTravel(data.survivalFlyVelocityPending, ySeed, verticalCandidates);
                 thisMove.yAllowedDistance = ySeed[0];
                 thisMove.verVelUsed.clear();
                 if (data.survivalFlyVelocityPending.getConsumeVertical() != null) {
@@ -2694,7 +2733,7 @@ public class SurvivalFly extends Check {
             }
             if (!found && thisMove.hiddenYDistanceIndex != -1) {
                 final double result[] = HiddenMotionReconstructor.findBestHiddenTickExplanation(yTheoreticalDistance[thisMove.hiddenYDistanceIndex], player, data, cData, pData, from, to, attributeAccess.getHandle().getJumpGainMultiplier(player), 
-                                                                                                verticalLiquidPushComponent, onGround, yTheoreticalDistance[thisMove.hiddenYDistanceIndex]);
+                                                                                                onGround, yTheoreticalDistance[thisMove.hiddenYDistanceIndex]);
                 yTheoreticalDistance[thisMove.hiddenYDistanceIndex] += result[0];
                 if (MathUtil.isOffsetWithinPredictionEpsilon(thisMove.yDistance, yTheoreticalDistance[thisMove.hiddenYDistanceIndex])) {
                     // Within half a block of a bouncy block the next move seeds from yDistanceBeforeCollide, not yDistance.
@@ -2708,8 +2747,7 @@ public class SurvivalFly extends Check {
         }
         else if (thisMove.hDistance < hiddenThreshold && Math.abs(thisMove.yAllowedDistance) < hiddenThreshold && !thisMove.collideY
                  && !MathUtil.isOffsetWithinPredictionEpsilon(thisMove.yDistance, thisMove.yAllowedDistance)) {
-            final double[] result = HiddenMotionReconstructor.findBestHiddenTickExplanation(thisMove.yAllowedDistance, player, data, cData, pData, from, to, attributeAccess.getHandle().getJumpGainMultiplier(player), 
-                                                                                            verticalLiquidPushComponent, onGround, thisMove.yAllowedDistance);
+            final double[] result = HiddenMotionReconstructor.findBestHiddenTickExplanation(thisMove.yAllowedDistance, player, data, cData, pData, from, to, attributeAccess.getHandle().getJumpGainMultiplier(player), onGround, thisMove.yAllowedDistance);
             final double withHiddenTicks = thisMove.yAllowedDistance + result[0];
             if (MathUtil.isOffsetWithinPredictionEpsilon(thisMove.yDistance, withHiddenTicks)) {
                 thisMove.yAllowedDistance = thisMove.yDistanceBeforeCollide = withHiddenTicks;

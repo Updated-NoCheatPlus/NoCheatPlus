@@ -746,6 +746,54 @@ public class RichEntityLocation extends RichBoundsLocation {
      * @return A vector representing the pushing force (read as: speed) of the liquid.
      */
     public Vector getLiquidPushingVector(final double xDistance, final double zDistance, final long liquidTypeFlag) {
+        final boolean modernCurrent = GenericVersion.isAtLeast(entity, "26.4");
+        if (preLiquidPushing != null) {
+            Vector pushingVector = preLiquidPushing.clone();
+            // LEGACY
+            if (GenericVersion.isLowerThan(entity, "1.13")) {
+                if (isInWater() && pushingVector.lengthSquared() > 0.0) {
+                    pushingVector.normalize();
+                    pushingVector.multiply(0.014);
+                }
+            }
+            // MODERN
+            else {
+                // In Entity.java:
+                // LAVA: 0.007 / 3 if in any other world that isn't nether, 0.007 otherwise.
+                // WATER: 0.014
+                // NOTE: Water first then Lava (fixes issue with the player's box being both in water and in lava)
+                double flowSpeedMultiplier = isInWater() ? 0.014 : (world.isUltraWarm() ? 0.007 : (0.007 / 3D));
+                if (modernCurrent && pushingVector.lengthSquared() < 1.0E-5F) {
+                    return new Vector();
+                }
+                if (pushingVector.lengthSquared() > 0.0) {
+                    if (liquidCollidedCount > 0) {
+                        // Average the pushing vector when calculating the liquid’s overall pushing force on the entity
+                        pushingVector = pushingVector.multiply(1.0 / liquidCollidedCount);
+                    }
+                    if (!(entity instanceof Player)) {
+                        // Normalize the vector anyway if inside liquid on a vehicle... (ease some work with the (future) vehicle rework)
+                        pushingVector = pushingVector.normalize();
+                    }
+                    pushingVector = pushingVector.multiply(flowSpeedMultiplier); 
+                    if (modernCurrent) {
+                        // The minimum applies to the resulting horizontal speed (old speed + push), not to the old speed per axis.
+                        final double pushLength = pushingVector.length();
+                        final double resultX = xDistance + pushingVector.getX();
+                        final double resultZ = zDistance + pushingVector.getZ();
+                        if (resultX * resultX + resultZ * resultZ < 9.0E-6 && pushLength > 1.0E-5F && pushLength < 0.0045) {
+                            pushingVector = pushingVector.normalize().multiply(0.0045);
+                        }
+                    }
+                    else if (Math.abs(xDistance) < Magic.NEGLIGIBLE_SPEED_THRESHOLD
+                        && Math.abs(zDistance) < Magic.NEGLIGIBLE_SPEED_THRESHOLD
+                        && pushingVector.length() < 0.0045) {
+                        pushingVector = pushingVector.normalize().multiply(0.0045);
+                    }
+                }
+            }
+            return pushingVector;
+        }
         if (isInLava() && GenericVersion.isLowerThan(entity, "1.16")) {
             // Lava pushes entities starting from the nether update (1.16+)
             return new Vector();
@@ -759,7 +807,6 @@ public class RichEntityLocation extends RichBoundsLocation {
         final int iMaxY = MathUtil.ceil(maxY - 0.001 - extraContraction);
         final int iMinZ = MathUtil.floor(minZ + 0.001);
         final int iMaxZ = MathUtil.ceil(maxZ - 0.001);
-        final boolean modernCurrent = GenericVersion.isAtLeast(entity, "26.4");
         double maxSubmersionDepth = 0.0; // how far the entity is submerged in the liquid.
         Vector pushingVector = new Vector();
         int liquidCollisionCount = 0; // Count the number of blocks containing liquid that intersect with the entity’s bounding box
@@ -795,12 +842,14 @@ public class RichEntityLocation extends RichBoundsLocation {
                                 flowVector = flowVector.multiply(maxSubmersionDepth);
                             }
                             pushingVector = pushingVector.add(flowVector);
-                            liquidCollisionCount++ ;
+                            liquidCollisionCount++;
                         }
                     }
                 }
             }
         }
+        preLiquidPushing = pushingVector.clone();
+        liquidCollidedCount = liquidCollisionCount;
         // LEGACY
         if (GenericVersion.isLowerThan(entity, "1.13")) {
             if (isInWater() && pushingVector.lengthSquared() > 0.0) {
@@ -811,10 +860,10 @@ public class RichEntityLocation extends RichBoundsLocation {
         // MODERN
         else {
             // In Entity.java:
-            // LAVA: 0.0023333333333333335 if in any other world that isn't nether, 0.007 otherwise.
+            // LAVA: 0.007 / 3 if in any other world that isn't nether, 0.007 otherwise.
             // WATER: 0.014
             // NOTE: Water first then Lava (fixes issue with the player's box being both in water and in lava)
-            double flowSpeedMultiplier = isInWater() ? 0.014 : (world.isUltraWarm() ? 0.007 : 0.0023333333333333335);
+            double flowSpeedMultiplier = isInWater() ? 0.014 : (world.isUltraWarm() ? 0.007 : (0.007 / 3D));
             if (modernCurrent && pushingVector.lengthSquared() < 1.0E-5F) {
                 return new Vector();
             }
@@ -833,14 +882,14 @@ public class RichEntityLocation extends RichBoundsLocation {
                     final double pushLength = pushingVector.length();
                     final double resultX = xDistance + pushingVector.getX();
                     final double resultZ = zDistance + pushingVector.getZ();
-                    if (resultX * resultX + resultZ * resultZ < 9.0E-6 && pushLength > 1.0E-5F && pushLength < 0.0045000000000000005) {
-                        pushingVector = pushingVector.normalize().multiply(0.0045000000000000005);
+                    if (resultX * resultX + resultZ * resultZ < 9.0E-6 && pushLength > 1.0E-5F && pushLength < 0.0045) {
+                        pushingVector = pushingVector.normalize().multiply(0.0045);
                     }
                 }
                 else if (Math.abs(xDistance) < Magic.NEGLIGIBLE_SPEED_THRESHOLD
                     && Math.abs(zDistance) < Magic.NEGLIGIBLE_SPEED_THRESHOLD
-                    && pushingVector.length() < 0.0045000000000000005) {
-                    pushingVector = pushingVector.normalize().multiply(0.0045000000000000005);
+                    && pushingVector.length() < 0.0045) {
+                    pushingVector = pushingVector.normalize().multiply(0.0045);
                 }
             }
         }

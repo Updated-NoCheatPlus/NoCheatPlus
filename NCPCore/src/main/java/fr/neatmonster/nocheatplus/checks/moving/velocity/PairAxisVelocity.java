@@ -103,6 +103,27 @@ public class PairAxisVelocity {
         }
     }
 
+    /** Drop set packets older than a consumed impulse. The client already absorbed them. */
+    public void dropSetEntriesBefore(final int tick) {
+        dropEntriesBefore(tick, false);
+    }
+
+    /** Drop additive packets older than a consumed impulse. The client already absorbed them. */
+    public void dropAdditiveEntriesBefore(final int tick) {
+        dropEntriesBefore(tick, true);
+    }
+
+    private void dropEntriesBefore(final int tick, final boolean additive) {
+        final Iterator<PairEntry> it = queued.iterator();
+        while (it.hasNext()) {
+            final PairEntry entry = it.next();
+            final boolean entryAdditive = (entry.flags & VelocityFlags.ADDITIVE) != 0;
+            if (entry.tick < tick && entryAdditive == additive) {
+                it.remove();
+            }
+        }
+    }
+
     /** Remove additive entries from earlier server ticks superseded by a later set packet. */
     public void removeAdditiveEntriesBeforeTick(final int tick) {
         final Iterator<PairEntry> it = queued.iterator();

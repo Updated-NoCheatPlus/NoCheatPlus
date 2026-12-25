@@ -133,6 +133,27 @@ public class SimpleAxisVelocity {
         }
     }
 
+    /** Drop set packets older than a consumed impulse. The client already absorbed them. */
+    public void dropSetEntriesBefore(final int tick) {
+        dropEntriesBefore(tick, false);
+    }
+
+    /** Drop additive packets older than a consumed impulse. The client already absorbed them. */
+    public void dropAdditiveEntriesBefore(final int tick) {
+        dropEntriesBefore(tick, true);
+    }
+
+    private void dropEntriesBefore(final int tick, final boolean additive) {
+        final Iterator<SimpleEntry> it = queued.iterator();
+        while (it.hasNext()) {
+            final SimpleEntry entry = it.next();
+            final boolean entryAdditive = (entry.flags & VelocityFlags.ADDITIVE) != 0;
+            if (entry.tick < tick && entryAdditive == additive) {
+                it.remove();
+            }
+        }
+    }
+
     /** Remove additive entries from earlier server ticks superseded by a later set packet (unused: cross-tick set does not always override). */
     public void removeAdditiveEntriesBeforeTick(final int tick) {
         final Iterator<SimpleEntry> it = queued.iterator();

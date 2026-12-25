@@ -251,7 +251,7 @@ public class HiddenMotionReconstructor {
     private static void applyHiddenVerticalPhase(final MotionPhaseId id, final MotionSchedule schedule, final double[] yBox, final double[][] candidatesOut,
             final Player player, final MovingData data, final CombinedData cData, final IPlayerData pData, final PlayerLocation from, final PlayerLocation to,
             final PlayerMoveData lastMove, final boolean onGround, final int depthIndex, final double incomingY, final double jumpGain,
-            final double verticalLiquidPushComponent, final double yBeforeMove) {
+            final double yBeforeMove) {
         switch (id) {
         case SLIME_BOUNCE:
             // Only a tick that landed bounces. The search doesn't collide, so only the first hidden tick can have landed.
@@ -322,8 +322,8 @@ public class HiddenMotionReconstructor {
             }
             break;
         case FLUID_CURRENT:
-            if (from.isInLiquid() && verticalLiquidPushComponent != 0.0) {
-                yBox[0] += verticalLiquidPushComponent;
+            if (from.isInLiquid()) {
+                yBox[0] += from.getLiquidPushingVector(lastMove.xDistance, lastMove.zDistance, from.isInWater() ? BlockFlags.F_WATER : BlockFlags.F_LAVA).getY();
             }
             break;
         case DESCEND_IN_WATER:
@@ -387,7 +387,7 @@ public class HiddenMotionReconstructor {
         }
     }
 
-    private static double[] reconstructHiddenTicksRecursive(final double yDistance, final Player player, final MovingData data, final CombinedData cData, final IPlayerData pData, final PlayerLocation from, final PlayerLocation to, final double jumpGain, final double verticalLiquidPushComponent, final boolean onGround, final int depthRemaining, final double totalY,
+    private static double[] reconstructHiddenTicksRecursive(final double yDistance, final Player player, final MovingData data, final CombinedData cData, final IPlayerData pData, final PlayerLocation from, final PlayerLocation to, final double jumpGain, final boolean onGround, final int depthRemaining, final double totalY,
             final double targetY, final int depthIndex) {
         // ------------------------------------------------------------------
         // Early exit 1: accumulated displacement already matches the target.
@@ -427,7 +427,7 @@ public class HiddenMotionReconstructor {
         final MotionSchedule verticalSchedule = MotionSchedule.forVersion(pData.getClientVersion());
         final double yBeforeMove = yBox[0];
         AxisScheduler.carryThenPre(verticalSchedule, id -> applyHiddenVerticalPhase(id, verticalSchedule, yBox, hiddenCandidates, player, data, cData, pData, from, to,
-                lastMove, onGround, depthIndex, yDistance, jumpGain, verticalLiquidPushComponent, yBeforeMove), null);
+                lastMove, onGround, depthIndex, yDistance, jumpGain, yBeforeMove), null);
         baseY = yBox[0];
         final double[] yTheoreticalDistance = hiddenCandidates[0];
         double[] best = null;
@@ -443,7 +443,7 @@ public class HiddenMotionReconstructor {
                 }
                 // Recurse one level deeper with this candidate's resulting velocity.
                 double[] nextRes = reconstructHiddenTicksRecursive(yTheoreticalDistance[i], player, data, cData, pData, from, to, 
-                                                                   jumpGain, verticalLiquidPushComponent, onGround, 
+                                                                   jumpGain, onGround, 
                                                                    depthRemaining - 1, nextTotalY, targetY, depthIndex + 1);
             
                 // Fold the sub-result back: accumulated displacement = this tick + child ticks.
@@ -474,7 +474,7 @@ public class HiddenMotionReconstructor {
         
             // Recurse one level deeper with this candidate's resulting velocity.
             double[] nextRes = reconstructHiddenTicksRecursive(baseY, player, data, cData, pData, from, to, 
-                                                               jumpGain, verticalLiquidPushComponent, onGround, 
+                                                               jumpGain, onGround, 
                                                                depthRemaining - 1, nextTotalY, targetY, depthIndex + 1);
         
             // Fold the sub-result back: accumulated displacement = this tick + child ticks.
@@ -889,9 +889,9 @@ public class HiddenMotionReconstructor {
     }
     public static double[] findBestHiddenTickExplanation(final double yDistance, final Player player, final MovingData data, final CombinedData cData, final IPlayerData pData, 
                                                          final PlayerLocation from, final PlayerLocation to, final double jumpGain, 
-                                                         final double verticalLiquidPushComponent, final boolean onGround, final double totalY) {
+                                                         final boolean onGround, final double totalY) {
         final PlayerMoveData thisMove = data.playerMoves.getCurrentMove();
-        return reconstructHiddenTicksRecursive(yDistance, player, data, cData, pData, from, to, jumpGain, verticalLiquidPushComponent, onGround, MAX_HIDDEN_TICK_DEPTH, totalY, thisMove.yDistance, 0);
+        return reconstructHiddenTicksRecursive(yDistance, player, data, cData, pData, from, to, jumpGain, onGround, MAX_HIDDEN_TICK_DEPTH, totalY, thisMove.yDistance, 0);
     }
 
     /**

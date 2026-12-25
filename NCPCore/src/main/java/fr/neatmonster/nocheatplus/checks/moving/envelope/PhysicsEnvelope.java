@@ -223,7 +223,7 @@ public class PhysicsEnvelope {
         ////////////////////////////////
         // 0: Early return conditions.
         ////////////////////////////////
-        if (!Double.isInfinite(Bridge1_9.getLevitationAmplifier(player)) || Bridge1_13.isRiptiding(player) || Bridge1_9.isGliding(player) || from.isInLiquid()) {
+        if (!Double.isInfinite(Bridge1_9.getLevitationAmplifier(player)) || Bridge1_13.isRiptiding(player) || Bridge1_9.isGliding(player) || (from.isInLiquid() && (!from.isOnGround() || Math.max(thisMove.submergedLavaHeight, thisMove.submergedWaterHeight) >= 0.4))) {
             // Cannot jump for sure under these conditions
             return false;
         }

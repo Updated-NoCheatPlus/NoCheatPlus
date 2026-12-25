@@ -150,7 +150,9 @@ public class RichBoundsLocation implements IGetBukkitLocation, IGetBlockPosition
 
     /** Is the player in a bubblestream? */
     Boolean inBubbleStream = null;
-
+    int liquidCollidedCount = 0;
+    /** Liquid pushing before depend on negligible to multiply */
+    Vector preLiquidPushing = null;
 
     // "Heavy" object members that need to be set to null on cleanup. //    
     /** Block property access. */
@@ -1671,6 +1673,9 @@ public class RichBoundsLocation implements IGetBukkitLocation, IGetBlockPosition
         onGroundMinY = Double.MAX_VALUE;
         notOnGroundMaxY = Double.MIN_VALUE;
         blockFlags = null;
+        liquidCollidedCount = 0;
+        preLiquidPushing = null;
+        
 
         this.yOnGround = yOnGround;
     }

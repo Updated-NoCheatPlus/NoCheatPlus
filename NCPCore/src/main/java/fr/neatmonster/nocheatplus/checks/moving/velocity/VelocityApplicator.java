@@ -91,6 +91,8 @@ public final class VelocityApplicator {
      * Candidate velocity folds for Pass B. When prior-tick additive was deferred and the move tick also
      * has a SET packet, the client may apply additive-only (SET after move) or additive-then-SET (SET
      * before move in the same client tick) — try additive-only first, then the full fold where SET wins.
+     * A SET the client already absorbed on an earlier tick can stay queued and must not hide a later
+     * impulse: also try the due additives alone, and the due sets alone.
      */
     public static List<PendingApplication> peekDueAlternatives(final MovingData data, final int currentTick,
             final MovingConfig cc) {
@@ -103,7 +105,7 @@ public final class VelocityApplicator {
         final SimpleAxisVelocity verVel = data.getVerticalVelocityTracker();
         final PairAxisVelocity horVel = data.getHorizontalVelocityTracker();
         final PendingApplication fullFold = foldDueEntries(verVel, horVel, dueVer);
-        final List<PendingApplication> alternatives = new ArrayList<PendingApplication>(2);
+        final List<PendingApplication> alternatives = new ArrayList<PendingApplication>(4);
         if (data.velocityDeferredOnClient) {
             final List<SimpleEntry> priorAdditive = new ArrayList<SimpleEntry>(4);
             boolean hasSetOnMoveTick = false;
@@ -117,13 +119,44 @@ public final class VelocityApplicator {
             }
             if (!priorAdditive.isEmpty() && hasSetOnMoveTick) {
                 final PendingApplication additiveOnly = foldDueEntries(verVel, horVel, priorAdditive);
-                if (!sameEffectiveVelocity(additiveOnly, fullFold)) {
-                    alternatives.add(additiveOnly);
-                }
+                addAlternative(alternatives, additiveOnly, fullFold);
             }
+        }
+        final List<SimpleEntry> dueAdditive = new ArrayList<SimpleEntry>(4);
+        final List<SimpleEntry> dueSet = new ArrayList<SimpleEntry>(4);
+        for (final SimpleEntry entry : dueVer) {
+            if ((entry.flags & VelocityFlags.ADDITIVE) != 0) {
+                dueAdditive.add(entry);
+            }
+            else {
+                dueSet.add(entry);
+            }
+        }
+        if (!dueAdditive.isEmpty() && !dueSet.isEmpty()) {
+            addAlternative(alternatives, foldDueEntries(verVel, horVel, dueAdditive), fullFold);
+            addAlternative(alternatives, foldDueEntries(verVel, horVel, dueSet), fullFold);
+        }
+        // An impulse left queued after the client already used it must not be added onto the next one.
+        if (dueAdditive.size() > 1) {
+            final List<SimpleEntry> newestAdditive = new ArrayList<SimpleEntry>(1);
+            newestAdditive.add(dueAdditive.get(dueAdditive.size() - 1));
+            addAlternative(alternatives, foldDueEntries(verVel, horVel, newestAdditive), fullFold);
         }
         alternatives.add(fullFold);
         return alternatives;
+    }
+
+    private static void addAlternative(final List<PendingApplication> alternatives, final PendingApplication candidate,
+            final PendingApplication fullFold) {
+        if (candidate == null || sameEffectiveVelocity(candidate, fullFold)) {
+            return;
+        }
+        for (final PendingApplication existing : alternatives) {
+            if (sameEffectiveVelocity(existing, candidate)) {
+                return;
+            }
+        }
+        alternatives.add(candidate);
     }
 
     /**
@@ -181,6 +214,20 @@ public final class VelocityApplicator {
                 data.getHorizontalVelocityTracker().removeEntry(entry);
             }
         }
+        // The client added this impulse on top of motion that already absorbed an older set.
+        // Leaving that set queued would fold it into the next impulse.
+        if (pending.additive && pending.consumeVertical != null && !pending.consumeVertical.isEmpty()) {
+            int oldestAdditiveTick = pending.consumeVertical.get(0).tick;
+            for (final SimpleEntry entry : pending.consumeVertical) {
+                if (entry.tick < oldestAdditiveTick) {
+                    oldestAdditiveTick = entry.tick;
+                }
+            }
+            data.getVerticalVelocityTracker().dropSetEntriesBefore(oldestAdditiveTick);
+            data.getHorizontalVelocityTracker().dropSetEntriesBefore(oldestAdditiveTick);
+            data.getVerticalVelocityTracker().dropAdditiveEntriesBefore(oldestAdditiveTick);
+            data.getHorizontalVelocityTracker().dropAdditiveEntriesBefore(oldestAdditiveTick);
+        }
         data.velocityDeferredOnClient = false;
     }
 
@@ -195,34 +242,6 @@ public final class VelocityApplicator {
         else if (data.getVerticalVelocityTracker().hasQueued() || data.getHorizontalVelocityTracker().hasQueued()) {
             data.velocityDeferredOnClient = true;
         }
-    }
-
-    private static double resolveAdditiveBaseY(final double lastMoveY, final boolean fromOnGround,
-            final double moveY, final double lastGravity) {
-        double baseY = lastMoveY;
-        if (fromOnGround && baseY == 0.0 && moveY > 0.0 && lastGravity != 0.0) {
-            baseY = -lastGravity;
-        }
-        else if (!fromOnGround && lastGravity != 0.0) {
-            // Packet yDistance is displacement; client motion before this tick's gravity is one step earlier.
-            baseY -= lastGravity;
-        }
-        return baseY;
-    }
-
-    /**
-     * Y component for horizontal {@code collide()} when vertical velocity is applied later in {@link #applyVerticalAfterTravel}.
-     */
-    public static double resolveVerticalForCollideSweep(final PendingApplication pending,
-            final double postPhysicsY, final double lastMoveY, final boolean fromOnGround,
-            final double moveY, final double lastGravity) {
-        if (pending == null || pending.vertical == null) {
-            return postPhysicsY;
-        }
-        if (!pending.additive) {
-            return pending.vertical.value;
-        }
-        return resolveAdditiveBaseY(lastMoveY, fromOnGround, moveY, lastGravity) + pending.vertical.value;
     }
 
     /**
@@ -251,25 +270,26 @@ public final class VelocityApplicator {
      * SET replaces post-physics Y; additive uses last-tick motion (+ ground air carry) plus packet delta
      * (displacement tick — gravity already modeled above must not be applied again).
      */
-    public static void applyVerticalAfterTravel(final PendingApplication pending, final double lastMoveY,
-            final boolean fromOnGround, final double moveY, final double lastGravity,
+    public static void applyVerticalAfterTravel(final PendingApplication pending,
             final double[] yAllowed, final double[] yTheoreticalDistance) {
         if (pending == null || pending.vertical == null) {
             return;
         }
-        final double vy;
         if (pending.additive) {
-            vy = resolveAdditiveBaseY(lastMoveY, fromOnGround, moveY, lastGravity) + pending.vertical.value;
-        }
-        else {
-            vy = pending.vertical.value;
+            if (yTheoreticalDistance != null) {
+                for (int i = 0; i < yTheoreticalDistance.length; i++) {
+                    yTheoreticalDistance[i] += pending.vertical.value;
+                }
+            }
+            if (yAllowed != null) yAllowed[0] += pending.vertical.value;
+            return;
         }
         if (yAllowed != null) {
-            yAllowed[0] = vy;
+            yAllowed[0] = pending.vertical.value;
         }
         if (yTheoreticalDistance != null) {
             for (int i = 0; i < yTheoreticalDistance.length; i++) {
-                yTheoreticalDistance[i] = vy;
+                yTheoreticalDistance[i] = pending.vertical.value;
             }
         }
     }
