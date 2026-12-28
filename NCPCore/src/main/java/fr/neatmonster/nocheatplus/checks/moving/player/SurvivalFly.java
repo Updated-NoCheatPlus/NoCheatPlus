@@ -2591,9 +2591,9 @@ public class SurvivalFly extends Check {
         }
         if (PhysicsEnvelope.isStepUpByNCPDefinition(pData, fromOnGround, toOnGround, player)) {
             // Players can step anywhere, both in liquid and in air, so this must be checked before everything else.
-            thisMove.yAllowedDistance = thisMove.yDistanceBeforeCollide = thisMove.yDistance;
+            thisMove.yAllowedDistance = thisMove.yDistance;
             //TODO: Can we able to do step and block step-on at the same time?
-            thisMove.motionYAtStepOn = lastMove.toIsValid ? lastMove.yDistanceBeforeCollide : 0.0;
+            thisMove.motionYAtStepOn = thisMove.yDistanceBeforeCollide = lastMove.toIsValid ? lastMove.yDistanceBeforeCollide : 0.0;
             yDistanceAboveLimit = 0.0;
             thisMove.isStepUp = true;
             tags.add("step_env");
@@ -2631,7 +2631,7 @@ public class SurvivalFly extends Check {
         if (forceResetMomentum || !lastMove.toIsValid) {
             thisMove.yAllowedDistance = 0.0;
         } else {
-            if (from.isOnBouncyBlock()) {
+            if (from.isOnBouncyBlock() && !isShiftPressed(pData, thisMove)) {
                 thisMove.yAllowedDistance = thisMove.motionYAtStepOn;
             } else if (touchDownIsLost || (lastMove.yDistance < 0.0 && (fromOnGround || thisMove.fromLostGround))) {
                 thisMove.yAllowedDistance = 0.0;

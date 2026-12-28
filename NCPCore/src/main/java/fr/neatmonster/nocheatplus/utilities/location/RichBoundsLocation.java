@@ -870,7 +870,7 @@ public class RichBoundsLocation implements IGetBukkitLocation, IGetBlockPosition
             if (blockFlags != null && (blockFlags & BlockFlags.F_COBWEB) == 0) {
                 inWeb = false;
             }
-            else inWeb = isInside(BlockFlags.F_COBWEB);
+            else inWeb = isInsideIgnoreBounds(BlockFlags.F_COBWEB);
         }
         return inWeb;
     }

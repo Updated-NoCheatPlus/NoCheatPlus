@@ -346,6 +346,9 @@ public class NoFall extends Check {
         }
         if (isSupportingBlockPresent && pData.isCheckActive(CheckType.MOVING_SURVIVALFLY, player)) {
             // TODO: Without SF, might do set SupportingBlock. Quite tricky, require quick calculation of yDistance if vertically collided, for onGround
+            if (pLoc.isSupportedBy(BlockFlags.F_SLIME) && !pData.isShiftKeyPressed()) {
+                return 0.0f;
+            }
             if (pLoc.isSupportedBy(BlockFlags.F_STICKY)) {
                 return 0.2f;
             }
@@ -368,6 +371,9 @@ public class NoFall extends Check {
         }
         final Block block = player.getWorld().getBlockAt(pLoc.getBlockX(), pLoc.getBlockY(), pLoc.getBlockZ());
         final Material mat = block.getType();
+        if ((BlockFlags.getBlockFlags(mat) & BlockFlags.F_SLIME) != 0 && !pData.isShiftKeyPressed()) {
+            return 0.0f;
+        }
         if ((BlockFlags.getBlockFlags(mat) & BlockFlags.F_STICKY) != 0) {
             return 0.2f;
         }
@@ -541,6 +547,10 @@ public class NoFall extends Check {
         }
 
         // TODO: early returns (...) 
+        // Removed in CFly but never add back to NoFall
+        if (Bridge1_9.isGlidingWithElytra(player) && thisMove.yDistance > -0.5) {
+            data.clearNoFallData();
+        }
 
         final double minY = Math.min(fromY, toY);
         if (fromReset) {
