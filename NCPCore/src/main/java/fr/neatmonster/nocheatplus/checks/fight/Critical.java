@@ -37,7 +37,6 @@ import fr.neatmonster.nocheatplus.players.IPlayerData;
 import fr.neatmonster.nocheatplus.utilities.StringUtil;
 import fr.neatmonster.nocheatplus.utilities.map.BlockFlags;
 import fr.neatmonster.nocheatplus.utilities.moving.AuxMoving;
-import fr.neatmonster.nocheatplus.utilities.moving.MovingUtil;
 
 /**
  * A check used to verify that critical hits done by players are legit.
@@ -94,7 +93,7 @@ public class Critical extends Check {
             // TODO: Fix isOnGroundDueToStandingOnAnEntity() to work on entity not nearby
             if (moveInfo.from.isOnGroundDueToStandingOnAnEntity()
                 // Edge case with slime blocks
-                || (moveInfo.from.getBlockFlags() & BlockFlags.F_BOUNCE25) != 0 && !moveInfo.from.isOnGround() && !moveInfo.to.isOnGround()) {
+                || (moveInfo.from.getBlockFlags() & BlockFlags.F_BOUNCE) != 0 && !moveInfo.from.isOnGround() && !moveInfo.to.isOnGround()) {
                 auxMoving.returnPlayerMoveInfo(moveInfo);
                 return false;
             }

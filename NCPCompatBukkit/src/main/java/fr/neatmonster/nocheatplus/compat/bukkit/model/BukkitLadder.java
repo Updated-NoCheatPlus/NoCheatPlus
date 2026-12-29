@@ -39,6 +39,7 @@ public class BukkitLadder implements BukkitShapeModel {
     
     @Override
     public boolean isHitBoxSameAsCollisionBox(BlockCache blockCache, World world, int x, int y, int z) {
+        // Wait, really? 
         return true;
     }
 

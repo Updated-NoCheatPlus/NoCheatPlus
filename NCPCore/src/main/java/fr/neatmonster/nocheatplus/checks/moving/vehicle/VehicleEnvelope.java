@@ -517,7 +517,7 @@ public class VehicleEnvelope extends Check {
     *
     */
     private boolean isBouncingBlock(RichEntityLocation from) {
-        return (from.getBlockFlags() & BlockFlags.F_BOUNCE25) != 0;
+        return (from.getBlockFlags() & BlockFlags.F_BOUNCE) != 0;
     }
 
 

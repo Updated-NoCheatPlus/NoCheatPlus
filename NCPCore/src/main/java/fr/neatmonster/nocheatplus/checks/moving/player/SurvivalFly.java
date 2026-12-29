@@ -85,9 +85,7 @@ import fr.neatmonster.nocheatplus.utilities.moving.MovingUtil;
  */
 @SuppressWarnings({"UnstableApiUsage", "StatementWithEmptyBody"})
 public class SurvivalFly extends Check {
-
-    // TODO: Unification of vertical and horizontal motion. Also to reduce the number of RichEntityLocation#collide() calls.
-
+    
     /** To join some tags with moving check violations. */
     private final ArrayList<String> tags = new ArrayList<>(15);
     
@@ -124,10 +122,6 @@ public class SurvivalFly extends Check {
                           final int multiMoveCount, final MovingData data, final MovingConfig cc,
                           final IPlayerData pData, final int tick, final long now,
                           final boolean useBlockChangeTracker, final boolean isNormalOrPacketSplitMove) {
-        /*
-          TODO: Ideally, all this data should really be set outside SurvivalFly (in the MovingListener), since they can be useful
-          for other checks / stuff.
-         */
         tags.clear();
         justUsedWorkarounds.clear();
         // Shortcuts:
@@ -183,10 +177,10 @@ public class SurvivalFly extends Check {
         if (data.jumpDelay > 0) {
             data.jumpDelay--;
         }
-
+        
         data.survivalFlyVelocityPass = false;
         data.survivalFlyVelocityPending = null;
-        //System.out.println(thisMove.yDistance + "==");
+
 
         //////////////////////////////////////////////////////////
         // Run through the simulation/predictions              ///
@@ -464,8 +458,7 @@ public class SurvivalFly extends Check {
         }
         cData.wasSprinting = thisMove.sprinting;
         cData.wasPressingShift = isShiftPressed(pData, thisMove);
-        cData.wasSlowFalling = thisMove.slowFalling == null
-                ? Double.isFinite(Bridge1_13.getSlowfallingAmplifier(player)) : thisMove.slowFalling;
+        cData.wasSlowFalling = thisMove.slowFalling == null ? Double.isFinite(Bridge1_13.getSlowfallingAmplifier(player)) : thisMove.slowFalling;
         cData.wasLevitating = data.lastLevitationLevel > 0.0;
         cData.wasGliding = glidePhysics;
         // Log tags added after violation handling.
@@ -2073,7 +2066,7 @@ public class SurvivalFly extends Check {
         case JUMP:
             // Bunnyhop uses the TO yaw. FROM lags the look direction.
             final int trigver = TrigUtil.convertClientToTrigVersion(pData.getClientVersion());
-            if (PhysicsEnvelope.isBunnyhop(from, to, pData, envelopeFromOnGround, envelopeToOnGround, player, forceSetOffGround)) {
+            if (PhysicsEnvelope.isBunnyhop(from, to, pData, envelopeFromOnGround, envelopeToOnGround, player)) {
                 thisMove.xAllowedDistance += (double) (-TrigUtil.sin(to.getYaw() * TrigUtil.toRadians, trigver) * Magic.BUNNYHOP_BOOST);
                 thisMove.zAllowedDistance += (double) (TrigUtil.cos(to.getYaw() * TrigUtil.toRadians, trigver) * Magic.BUNNYHOP_BOOST);
                 thisMove.bunnyHop = true;

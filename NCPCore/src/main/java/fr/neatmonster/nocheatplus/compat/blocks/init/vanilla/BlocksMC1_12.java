@@ -38,7 +38,7 @@ public class BlocksMC1_12 implements BlockPropertiesSetup {
         // (All are done via generic setup.)
         // Beds were made bouncy in mc 1.12
         for (Material mat : MaterialUtil.BEDS) { 
-            BlockFlags.addFlags(mat, BlockFlags.F_BOUNCE25);
+            BlockFlags.addFlags(mat, BlockFlags.F_BOUNCE);
         }
 
         ConfigFile config = ConfigManager.getConfigFile();

@@ -21,6 +21,10 @@ import fr.neatmonster.nocheatplus.components.pool.AbstractPool;
 import fr.neatmonster.nocheatplus.utilities.location.RichBoundsLocation;
 
 /**
+ *
+ *  * TODO: With the new ClientEntityTracker and transaction system, this class is, in practice, outdated and should not be used.
+ *  * Subject to removal. 
+ * 
  * This class is meant to record locations for players moving, in order to allow
  * to be more lenient for the case of latency, e.g. with player-player
  * interaction such as with fighting. <br>

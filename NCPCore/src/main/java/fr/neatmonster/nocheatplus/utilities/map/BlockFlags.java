@@ -61,7 +61,7 @@ public class BlockFlags {
     /** Like stairs. */
     public static final long F_STAIRS                       = f_flag();
 
-    /** Flag to distinguish beds from slimes. */
+    /** Bed-like bouncing properties. Unlike slimes, blocks with this flag have a decreased speed restitution. */
     public static final long F_BED                          = f_flag();
     
     /** Like liquids. */
@@ -169,8 +169,8 @@ public class BlockFlags {
     /** Fence gate style with 0x04 being fully passable. */
     public static final long F_PASSABLE_X4                  = f_flag();
 
-    /** Like slime block: bounce back 25% of fall height without taking fall damage [TODO: Check/adjust/rename]. */
-    public static final long F_BOUNCE25                     = f_flag();
+    /** A block with bouncing properties: allows for vertical speed restitution when falling on it. */
+    public static final long F_BOUNCE = f_flag();
     
     /** Like the honey block: fall damage is / 5 when landing on this block. Also allows player to stick to its sides with slower falling speed. */
     public static final long F_STICKY                       = f_flag();
@@ -215,9 +215,6 @@ public class BlockFlags {
 
     /** Like bubble column. */
     public static final long F_BUBBLE_COLUMN                = f_flag();
-    
-    /** Flag used to workaround bugged block bounds in older servers for thin fences. */
-    //public static final long F_FAKEBOUNDS                   = f_flag();
     
     /** Like powder snow: climbable and ground with leather shoes on. */
     public static final long F_POWDER_SNOW                  = f_flag();

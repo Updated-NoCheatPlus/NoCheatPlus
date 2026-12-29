@@ -510,22 +510,6 @@ public class CollisionUtil {
     public static double axisDistance(final double pos, final double minPos, final double maxPos) {
         return pos < minPos ? Math.abs(pos - minPos) : (pos > maxPos ? Math.abs(pos - maxPos) : 0.0);
     }
-
-    /**
-     * Test if the player is colliding with entities. <br>
-     *
-     * @param shouldFilter Whether the check should filter out entities that cannot push players (boats, armor stands, dead and invalid entities)
-     * @return True, if the player is colliding with entities, within the given margins.
-     */
-    public static boolean isCollidingWithEntities(final Player p, double xMargin, double yMargin, double zMargin, final boolean shouldFilter) {
-        if (shouldFilter) {
-            List<Entity> entities = p.getNearbyEntities(xMargin, yMargin, zMargin);
-            // Minecarts, boats, armor stands, dead entities cannot push the player
-            entities.removeIf(e -> e.getType() == EntityType.MINECART || e.getType() == EntityType.ARMOR_STAND || !e.isValid() || MaterialUtil.isBoat(e.getType()) || !(e instanceof LivingEntity)); //|| !((LivingEntity) e).isCollidable() || ((LivingEntity) e).isSleeping());
-            return !entities.isEmpty();
-        }
-        return !p.getNearbyEntities(xMargin, yMargin, zMargin).isEmpty();
-    }
     
     /**
      * Test if the given entity is capable of pushing other entities that may collide with its bounding box.

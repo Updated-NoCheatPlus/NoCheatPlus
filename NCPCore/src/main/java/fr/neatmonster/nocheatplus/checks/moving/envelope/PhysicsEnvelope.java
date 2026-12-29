@@ -153,50 +153,19 @@ public class PhysicsEnvelope {
                 && lastMove.yDistance < -Magic.GRAVITY_MIN
                 && thisMove.yDistance - lastMove.yDistance < -Magic.GRAVITY_MIN);
     }
-    
-    /**
-     * Test if the player is constricted in an area with a 1.5 blocks-high ceiling (applies to 1.14 clients and above).
-     * We cannot detect if players try to jump in here: on the server side, player is seen as never leaving the ground and without any vertical motion change.
-     * 
-     * @param from
-     * @param pData
-     * @return If onGround with ground-like blocks above within a margin of 0.09
-     */
-    public static boolean isVerticallyConstricted(final PlayerLocation from, final PlayerLocation to, final IPlayerData pData) {
-        if (pData.getClientVersion().isLowerThan(ClientVersion.V_1_14)) {
-            // The AABB is contracted only for 1.14+ players.
-            return false;
-        }
-        if (!pData.isInCrouchingPose()) {
-            return false;
-        }
-        return from.seekCollisionAbove(0.0899, false) && from.isOnGround() && to.isOnGround() && pData.getGenericInstance(MovingData.class).playerMoves.getCurrentMove().yDistance == 0.0; // Do explicitly demand to have no vertical motion, don't rely on just the ground status.
-    }
 
     /**
      * Test if this move is a bunnyhop <br>
      * (Aka: sprint-jump. Increases the player's speed up to roughly twice the usual base speed)
      *
-     * @param forceSetOffGround Currently used to ensure that bunnyhopping isn't applied when we're brute-forcing speed with onGround = false, while the player is constricted in a low-ceiling area,
-     *                          due to the fact the client does not send any vertical movement change while in this state.
      * @return True, if isJump() returned true while the player is sprinting.
      */
-    public static boolean isBunnyhop(final PlayerLocation from, final PlayerLocation to, final IPlayerData pData, boolean fromOnGround, boolean toOnGround, final Player player, boolean forceSetOffGround) {
+    public static boolean isBunnyhop(final PlayerLocation from, final PlayerLocation to, final IPlayerData pData, boolean fromOnGround, boolean toOnGround, final Player player) {
         final MovingData data = pData.getGenericInstance(MovingData.class);
         if (!data.playerMoves.getCurrentMove().sprinting) {
             return false;
         }
-        return
-                    // 1:  99.9% of cases...
-                    isJumpMotion(from, to, player, fromOnGround, toOnGround, false)
-                    // 1: The odd one out. We can't know the ground status of the player, so this will have to do.
-                    || isVerticallyConstricted(from, to, pData)
-                    && (
-                         !forceSetOffGround && pData.getClientVersion().isLowerThan(ClientVersion.V_1_21_2) // At least ensure to not apply this when we're brute-forcing speed with off-ground
-                         || BridgeMisc.isSpaceBarImpulseKnown(player) && data.input.isSpaceBarPressed()
-                    
-                    )
-               ;
+        return isJumpMotion(from, to, player, fromOnGround, toOnGround, false);
     }
     
     /**
@@ -297,34 +266,6 @@ public class PhysicsEnvelope {
                 || thisMove.couldStepUp
                 // If the step-up movement doesn't fall into any of the criteria above, let the collide() function handle it instead.
             ;
-    }
-
-    /**
-     * First move after set back / teleport. Originally has been found with
-     * PaperSpigot for MC 1.7.10, however it also does occur on Spigot for MC
-     * 1.7.10.
-     *
-     * @param data
-     * @return
-     */
-    public static boolean couldBeSetBackLoop(final MovingData data) {
-        // TODO: Confine to from at block level (offset 0)?
-        final double setBackYDistance;
-        final PlayerMoveData thisMove = data.playerMoves.getCurrentMove();
-        final PlayerMoveData lastMove = data.playerMoves.getFirstPastMove();
-        if (data.hasSetBack()) {
-            setBackYDistance = thisMove.to.getY() - data.getSetBackY();
-        }
-        // Skip being all too forgiving here.
-        //        else if (thisMove.touchedGround) {
-        //            setBackYDistance = 0.0;
-        //        }
-        else {
-            return false;
-        }
-        return !lastMove.toIsValid && data.sfJumpPhase == 0 && thisMove.multiMoveCount > 0
-                && setBackYDistance > 0.0 && setBackYDistance < Magic.PAPER_DIST 
-                && thisMove.yDistance > 0.0 && thisMove.yDistance < Magic.PAPER_DIST && inAir(thisMove);
     }
     
     /**

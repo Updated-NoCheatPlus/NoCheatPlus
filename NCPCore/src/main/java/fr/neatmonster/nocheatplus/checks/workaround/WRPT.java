@@ -35,7 +35,6 @@ public class WRPT extends SimpleWorkaroundRegistry {
     // Workaround ids.
     ///////////////////////
     // MOVING_SURVIVALFLY
-    public static final String W_M_SF_TOUCHDOWN = "m.sf.touch_down_collision";
     public static final String W_M_SF_HEAD_OBSTRUCTION = "m.sf.head_obstruction_collision";
     public static final String W_M_SF_COULD_BE_SETBACK_LOOP = "m.sf.could_be_setback_loop";
     public static final String W_M_SF_LANDING_ON_PWDSNW_FALLDIST_25 = "m.sf.pwdsnw_landing_2.5_falldist";
@@ -44,11 +43,7 @@ public class WRPT extends SimpleWorkaroundRegistry {
     public static final String W_M_SF_INACCURATE_SPLIT_MOVE = "m.sf.bukkit_split_move";
     public static final String W_M_SF_DIGGING_DOWN = "m.sf.digging_down";
     public static final String W_M_SF_DIGGING_DOWN_2 = "m.sf.digging_down_2";
-    // Levitation
-    public static final String W_M_SF_LEVITATION_1_8_CLIENT = "m.sf.legacy1.8_levitating";
     public static final String W_M_SF_SBYTE_OVERFLOW = "m.sf.sbyte_overflow";
-    public static final String W_M_SF_FIRST_MOVE_ASCNEDING_FROM_GROUND = "m.sf.1st_move_ascending";
-    public static final String W_M_SF_PWDSNW_ASCEND = "m.sf.pwdsnow_ascend";
     public static final String W_M_SF_BED_STEP_DOWN = "m.sf.bed_stepdown_1_20+";
 
     // Vehicle: oddInAirDescend
@@ -106,11 +101,7 @@ public class WRPT extends SimpleWorkaroundRegistry {
                 W_M_SF_LANDING_ON_PWDSNW_FALLDIST_25,
                 W_M_SF_COULD_BE_SETBACK_LOOP,
                 W_M_SF_HEAD_OBSTRUCTION,
-                W_M_SF_TOUCHDOWN,
-                W_M_SF_LEVITATION_1_8_CLIENT,
                 W_M_SF_SBYTE_OVERFLOW,
-                W_M_SF_FIRST_MOVE_ASCNEDING_FROM_GROUND,
-                W_M_SF_PWDSNW_ASCEND,
                 W_M_SF_POST_LOSTGROUND_CASE,
                 W_M_SF_NO_GRAVITY_GAP,
                 W_M_SF_INACCURATE_SPLIT_MOVE,
