@@ -1344,7 +1344,29 @@ public class MovingListener extends CheckListener implements TickListener, IRemo
         thisMove.sprinting = toPacket == null ? pData.isSprinting() : toPacket.isSprinting();
         thisMove.multiMoveCount = multiMoveCount;
         thisMove.setBackYDistance = pTo.getY() - data.getSetBackY();
-        thisMove.tridentRelease = data.consumeTridentReleaseEvent();
+        final NetData riptideData = pData.getGenericInstance(NetData.class);
+        boolean riptideTick = toPacket != null && toPacket.tridentRelease;
+        if (riptideTick) {
+            toPacket.tridentRelease = false;
+        }
+        else {
+            riptideTick = riptideData.consumeRiptideStamp(to.getX(), to.getY(), to.getZ());
+        }
+        if (!riptideTick && multiMoveCount == 1
+            && Math.abs(to.getY() - from.getY() - Magic.RIPTIDE_ON_GROUND_MOVE) < Magic.PREDICTION_EPSILON
+            && Math.abs(to.getX() - from.getX()) < Magic.PREDICTION_EPSILON
+            && Math.abs(to.getZ() - from.getZ()) < Magic.PREDICTION_EPSILON
+            && riptideData.hasRiptideStamp()) {
+            // The 1.2 lift arrived before the release was recorded, so the stamp landed on the push packet.
+            riptideTick = true;
+        }
+        if (riptideTick) {
+            thisMove.tridentRelease = true;
+            data.consumeTridentReleaseEvent();
+        }
+        else {
+            thisMove.tridentRelease = data.consumeTridentReleaseEvent();
+        }
         data.applyPendingClientPacketGround(thisMove);
         final double packetJumpAmplifier = toPacket == null ? Double.NaN : toPacket.getJumpAmplifier();
         final boolean hasPacketJumpAmplifier = !Double.isNaN(packetJumpAmplifier);

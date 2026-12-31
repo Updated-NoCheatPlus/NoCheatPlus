@@ -820,7 +820,7 @@ public class HiddenMotionReconstructor {
             baseX *= (double) data.nextStuckInBlockHorizontal;
             baseZ *= (double) data.nextStuckInBlockHorizontal;
         }
-        if (thisMove.tridentRelease.decideOptimistically()) {
+        if (thisMove.tridentRelease) {
             Vector riptideVelocity = to.getRiptideVelocity(onGround);
             baseX += riptideVelocity.getX();
             baseZ += riptideVelocity.getZ();

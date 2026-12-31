@@ -181,11 +181,11 @@ public class MaterialUtil {
     
     /** Includes everything except calcite itself which actually has the same breaking profile but is already added in blocksmc1_17, so to avoid adding it twice it's removed from this list: walls, stairs, slabs, brick variants etc... Used for setting block properties, which are all the same. Inlcuding polished variants. */
     public static final Set<Material> CALCITE_BLOCK_SET = Collections.unmodifiableSet(removeBlocks(
-            BridgeMaterial.getByContains(AlmostBoolean.YES, Arrays.asList("calcite"), "legacy"), Material.CALCITE));
+            BridgeMaterial.getByContains(AlmostBoolean.YES, Arrays.asList("calcite"), "legacy"), Material.getMaterial("CALCITE")));
 
     /** Includes all packed ice variants except packed ice itself which has its own breaking profile. Legacy servers expose only PACKED_ICE, while modern servers can expose more variants. */
     public static final Set<Material> PACKED_ICE_BLOCK_SET = Collections.unmodifiableSet(removeBlocks(
-            BridgeMaterial.getByContains(AlmostBoolean.YES, Arrays.asList("packed_ice"), "legacy"), Material.PACKED_ICE));
+            BridgeMaterial.getByContains(AlmostBoolean.YES, Arrays.asList("packed_ice"), "legacy"), Material.getMaterial("PACKED_ICE")));
 
     /** Includes snow variants, excluding snow layers, the original snow block, and powder snow. */
     public static final Set<Material> SNOW_BLOCK_SET = Collections.unmodifiableSet(removeBlocks(

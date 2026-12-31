@@ -55,6 +55,8 @@ public class DataPacketFlying extends DataLocation {
     public Boolean slowFalling;
     /** The server stopped gliding and the client had not confirmed it when this packet arrived. */
     public boolean glideStopUnacked;
+    /** The client tick whose movement packet applied the riptide push. */
+    public boolean tridentRelease;
 
     public double getLevitationLevel() {
         return levitationLevel;

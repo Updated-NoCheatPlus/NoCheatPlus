@@ -813,11 +813,9 @@ public class CollisionUtil {
      * Resolves collisions between a bounding box and a list of other bounding boxes by adjusting its movement in 
      * the X, Y, and Z dimensions, to avoid overlaps with the other bounding boxes.
      *
-     * <p>The collision resolution is performed in a specific order:
-     * 1. Adjustments are first made in the Y dimension if there is movement in that direction.
-     * 2. Next, if the absolute value of movement in the X dimension is less than that of the Z one, 
-     *    adjustments are made in the Z dimension before the X's.
-     * 3. If necessary, adjustments in the Z dimension are recalculated after the X dimension adjustments.
+     * <p>Uses the 1.14+ axis order: Y first, then the larger horizontal axis.
+     * Clients before 1.14 should call {@link #collideBoundingBox(Vector, double[], List, boolean)}
+     * with {@code legacyAxisOrder} set.
      *
      * @param toCollide The Vector representing the movement to apply to the bounding box. This vector contains 
      *                  the initial displacement in the X, Y, and Z dimensions.
@@ -828,6 +826,29 @@ public class CollisionUtil {
      *         The vector's components reflect how much the original movement should be adjusted to avoid overlaps.
      */
     public static Vector collideBoundingBox(Vector toCollide, double[] AABB, List<double[]> collisionBoxes) {
+        return collideBoundingBox(toCollide, AABB, collisionBoxes, false);
+    }
+
+    /**
+     * Resolves collisions between a bounding box and a list of other bounding boxes by adjusting its movement in
+     * the X, Y, and Z dimensions, to avoid overlaps with the other bounding boxes.
+     *
+     * <p>Collision resolution always starts with Y. After that:
+     * <ul>
+     * <li>If {@code legacyAxisOrder} is true, matching clients before 1.14, X is resolved and then Z.</li>
+     * <li>Otherwise, matching 1.14+, the larger horizontal axis is resolved first.</li>
+     * </ul>
+     *
+     * @param toCollide The Vector representing the movement to apply to the bounding box. This vector contains
+     *                  the initial displacement in the X, Y, and Z dimensions.
+     * @param AABB The bounding box to be moved.
+     * @param collisionBoxes A list of other bounding boxes. These are the boxes against which collisions are checked.
+     * @param legacyAxisOrder True to resolve Y, then X, then Z.
+     *
+     * @return A Vector representing the adjusted movement in the X, Y, and Z dimensions after resolving collisions.
+     *         The vector's components reflect how much the original movement should be adjusted to avoid overlaps.
+     */
+    public static Vector collideBoundingBox(Vector toCollide, double[] AABB, List<double[]> collisionBoxes, boolean legacyAxisOrder) {
         double[] tAABB = AABB.clone();
         double x = toCollide.getX();
         double y = toCollide.getY();
@@ -839,7 +860,8 @@ public class CollisionUtil {
             tAABB[1] += y;
             tAABB[4] += y;
         }
-        boolean prioritizeZ = Math.abs(x) < Math.abs(z);
+        // Pre-1.14 clients always resolve X before Z. 1.14+ resolves the smaller horizontal axis last.
+        boolean prioritizeZ = !legacyAxisOrder && Math.abs(x) < Math.abs(z);
         if (prioritizeZ && z != 0.0) {
             for (double[] cb : collisionBoxes) {
                 z = AxisAlignedBBUtils.collideZ(cb, tAABB, z);

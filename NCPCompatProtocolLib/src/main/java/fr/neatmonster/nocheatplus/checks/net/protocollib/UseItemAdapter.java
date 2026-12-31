@@ -49,6 +49,7 @@ import fr.neatmonster.nocheatplus.NCPAPIProvider;
 import fr.neatmonster.nocheatplus.checks.combined.CombinedData;
 import fr.neatmonster.nocheatplus.checks.moving.MovingConfig;
 import fr.neatmonster.nocheatplus.checks.moving.MovingData;
+import fr.neatmonster.nocheatplus.checks.net.NetData;
 import fr.neatmonster.nocheatplus.compat.Bridge1_13;
 import fr.neatmonster.nocheatplus.compat.Bridge1_9;
 import fr.neatmonster.nocheatplus.compat.bukkit.BridgeEnchant;
@@ -134,7 +135,7 @@ public class UseItemAdapter extends BaseAdapter {
     }
 
     public UseItemAdapter(Plugin plugin) {
-        super(plugin, ListenerPriority.MONITOR, initPacketTypes());
+        super(plugin, ListenerPriority.LOWEST, initPacketTypes());
         final NoCheatPlusAPI api = NCPAPIProvider.getNoCheatPlusAPI();
         if (!BridgeMisc.hasGetItemInUseMethod()) {
             // getItemInUse() isn't there, register all events
@@ -411,6 +412,7 @@ public class UseItemAdapter extends BaseAdapter {
         
         if (digtype == PlayerDigType.RELEASE_USE_ITEM) {
             pData.setItemInUse(null);
+            pData.getGenericInstance(NetData.class).noteTridentRelease();
             long now = System.currentTimeMillis();
             if (data.releaseItemTime != 0) {
                 if (now < data.releaseItemTime) {

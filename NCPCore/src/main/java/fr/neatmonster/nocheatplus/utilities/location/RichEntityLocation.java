@@ -632,8 +632,10 @@ public class RichEntityLocation extends RichBoundsLocation {
         List<double[]> collisionBoxes = new ArrayList<>(entityBoxes);
         // Populate the list.
         CollisionUtil.getCollisionBoxes(blockCache, entity, movedAABB, collisionBoxes, false);
+        // Clients before 1.14 resolve Y, then X, then Z. Physics follows the client.
+        final boolean legacyAxisOrder = GenericVersion.isLowerThan(entity, "1.14");
         // Compute initial collisions
-        Vector allowedMovement = wantedInput.lengthSquared() == 0.0 ? wantedInput : CollisionUtil.collideBoundingBox(wantedInput, tAABB, collisionBoxes);
+        Vector allowedMovement = wantedInput.lengthSquared() == 0.0 ? wantedInput : CollisionUtil.collideBoundingBox(wantedInput, tAABB, collisionBoxes, legacyAxisOrder);
         boolean collideX = wantedInput.getX() != allowedMovement.getX();
         boolean collideY = wantedInput.getY() != allowedMovement.getY();
         boolean collideZ = wantedInput.getZ() != allowedMovement.getZ();
@@ -662,7 +664,7 @@ public class RichEntityLocation extends RichBoundsLocation {
                 final float[] stepHeights = CollisionUtil.collectCandidateStepUpHeights(groundCollisionAABB, collisionBoxes_1, (float)allowedStepHeight, (float) allowedMovement.getY());
                 for (float stepHeight : stepHeights) {
                     // Iterate through the possible step heights and check if stepping up is valid.
-                    Vector stepUpVector = CollisionUtil.collideBoundingBox(new Vector(wantedInput.getX(), stepHeight, wantedInput.getZ()), groundCollisionAABB, collisionBoxes_1);
+                    Vector stepUpVector = CollisionUtil.collideBoundingBox(new Vector(wantedInput.getX(), stepHeight, wantedInput.getZ()), groundCollisionAABB, collisionBoxes_1, legacyAxisOrder);
                     if (TrigUtil.distanceSquared(stepUpVector) > TrigUtil.distanceSquared(allowedMovement)) {
                          final double diff = tAABB[1] - groundCollisionAABB[1]; // Difference in Y axis due to stepping up.
                          // Finally, adjust the movement vector (make the player step up)
@@ -674,11 +676,11 @@ public class RichEntityLocation extends RichBoundsLocation {
             else {
                 // First step-up fix iteration introduced in 1.8 (then changed in 1.21)
                 // https://www.youtube.com/watch?v=Awa9mZQwVi8
-                Vector stepUpVector = CollisionUtil.collideBoundingBox(new Vector(wantedInput.getX(), allowedStepHeight, wantedInput.getZ()), tAABB, collisionBoxes);
+                Vector stepUpVector = CollisionUtil.collideBoundingBox(new Vector(wantedInput.getX(), allowedStepHeight, wantedInput.getZ()), tAABB, collisionBoxes, legacyAxisOrder);
                 if (EntityIsAtLeast1_8) {
-                    Vector stepFix = CollisionUtil.collideBoundingBox(new Vector(0.0, allowedStepHeight, 0.0), AxisAlignedBBUtils.expandTowards(tAABB, wantedInput.getX(), 0.0, wantedInput.getZ()), collisionBoxes);
+                    Vector stepFix = CollisionUtil.collideBoundingBox(new Vector(0.0, allowedStepHeight, 0.0), AxisAlignedBBUtils.expandTowards(tAABB, wantedInput.getX(), 0.0, wantedInput.getZ()), collisionBoxes, legacyAxisOrder);
                     if (stepFix.getY() < allowedStepHeight) {
-                        Vector stepUpAttempt2 = CollisionUtil.collideBoundingBox(new Vector(wantedInput.getX(), 0.0, wantedInput.getZ()), AxisAlignedBBUtils.move(tAABB, stepFix.getX(), stepFix.getY(), stepFix.getZ()), collisionBoxes).add(stepFix);
+                        Vector stepUpAttempt2 = CollisionUtil.collideBoundingBox(new Vector(wantedInput.getX(), 0.0, wantedInput.getZ()), AxisAlignedBBUtils.move(tAABB, stepFix.getX(), stepFix.getY(), stepFix.getZ()), collisionBoxes, legacyAxisOrder).add(stepFix);
                         if (TrigUtil.distanceSquared(stepUpAttempt2) > TrigUtil.distanceSquared(stepUpVector)) {
                             // Did the step-up iteration yield a higher distance? If so, apply this step motion
                             stepUpVector = stepUpAttempt2;
@@ -687,7 +689,7 @@ public class RichEntityLocation extends RichBoundsLocation {
                 }
                 // Did the step-up yield a higher distance? If so, apply step motion (normal. 1.7 and below don't have the fix above)
                 if (TrigUtil.distanceSquared(stepUpVector) > TrigUtil.distanceSquared(allowedMovement)) {
-                    return stepUpVector.add(CollisionUtil.collideBoundingBox(new Vector(0.0, -stepUpVector.getY() + wantedInput.getY(), 0.0), AxisAlignedBBUtils.move(tAABB, stepUpVector.getX(), stepUpVector.getY(), stepUpVector.getZ()), collisionBoxes));
+                    return stepUpVector.add(CollisionUtil.collideBoundingBox(new Vector(0.0, -stepUpVector.getY() + wantedInput.getY(), 0.0), AxisAlignedBBUtils.move(tAABB, stepUpVector.getX(), stepUpVector.getY(), stepUpVector.getZ()), collisionBoxes, legacyAxisOrder));
                 }
             }
         }

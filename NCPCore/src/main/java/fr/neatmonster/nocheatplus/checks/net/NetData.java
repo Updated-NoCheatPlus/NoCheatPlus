@@ -130,6 +130,13 @@ public class NetData extends ACheckData {
     private final NavigableMap<Integer, Double> pendingLevitationLevels = new TreeMap<>();
     /** Transaction confirming the latest server-side glide stop, 0 once the client has seen it. */
     private int glideStopTransaction;
+    /** Flying sequence recorded when the client release packet arrived. Packets after this can be the riptide tick. */
+    private long riptideAfterSequence;
+    private boolean riptideReleaseNoted;
+    /** Transaction sent when the server saw the riptide, 0 once the client has answered it. */
+    private int riptideTransaction;
+    /** The release is known and the applying position packet has not been stamped yet. */
+    private boolean riptideAwaitingPacket;
 
     private double jumpAmplifier = Double.NaN;
     private final NavigableMap<Integer, Double> pendingJumpAmplifiers = new TreeMap<>();
@@ -161,6 +168,7 @@ public class NetData extends ACheckData {
         teleportQueue.clear();
         confirmJumpAmplifier(Double.NaN);
         resetLevitationLevel();
+        resetRiptide();
         clearFlyingQueue(true);
         clearKeepAliveTracking();
     }
@@ -169,6 +177,7 @@ public class NetData extends ACheckData {
         teleportQueue.clear();
         confirmJumpAmplifier(Double.NaN);
         resetLevitationLevel();
+        resetRiptide();
         clearFlyingQueue(true);
         clearKeepAliveTracking();
     }
@@ -295,6 +304,7 @@ public class NetData extends ACheckData {
         packetData.setJumpAmplifier(jumpAmplifier, jumpAmplifierCandidates);
         packetData.setSequence(++maxSequence);
         flyingQueue.addFirst(packetData);
+        stampRiptidePacket();
         if (flyingQueue.size() > flyingQueueMaxSize) {
             flyingQueue.removeLast();
             res = true;
@@ -386,6 +396,146 @@ public class NetData extends ACheckData {
         }
         finally {
             lock.unlock();
+        }
+    }
+
+    public void resetRiptide() {
+        lock.lock();
+        try {
+            riptideAfterSequence = 0;
+            riptideReleaseNoted = false;
+            riptideTransaction = 0;
+            riptideAwaitingPacket = false;
+        }
+        finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * The client sent the release. Record the flying sequence so the tick that
+     * applies riptide is the first position packet after this one.
+     */
+    public void noteTridentRelease() {
+        lock.lock();
+        try {
+            if (!riptideReleaseNoted) {
+                riptideAfterSequence = maxSequence;
+                riptideReleaseNoted = true;
+            }
+            else if (maxSequence < riptideAfterSequence) {
+                // The release packet was seen before a later riptide event recorded a newer sequence.
+                riptideAfterSequence = maxSequence;
+                if (riptideTransaction != 0 || riptideAwaitingPacket) {
+                    clearRiptideStamps();
+                    riptideAwaitingPacket = true;
+                    stampRiptidePacket();
+                }
+            }
+        }
+        finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Take the riptide stamp off the position packet that ended this move.
+     * Bukkit split moves do not always pass that packet through.
+     */
+    public boolean consumeRiptideStamp(final double x, final double y, final double z) {
+        lock.lock();
+        try {
+            for (final DataPacketFlying packet : flyingQueue) {
+                if (packet.tridentRelease && packet.hasPos
+                    && packet.getX() == x && packet.getY() == y && packet.getZ() == z) {
+                    packet.tridentRelease = false;
+                    return true;
+                }
+            }
+            return false;
+        }
+        finally {
+            lock.unlock();
+        }
+    }
+
+    public boolean hasRiptideStamp() {
+        lock.lock();
+        try {
+            for (final DataPacketFlying packet : flyingQueue) {
+                if (packet.tridentRelease) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        finally {
+            lock.unlock();
+        }
+    }
+
+    /** Caller holds {@link #lock}. */
+    private void clearRiptideStamps() {
+        for (final DataPacketFlying packet : flyingQueue) {
+            packet.tridentRelease = false;
+        }
+    }
+
+    /**
+     * The server saw the riptide. Stamp the client tick once its packet is queued.
+     * Packets already queued after the release are stamped now.
+     */
+    public void queueRiptide(final int sequence) {
+        lock.lock();
+        try {
+            if (!riptideReleaseNoted) {
+                riptideAfterSequence = maxSequence;
+                riptideReleaseNoted = true;
+            }
+            riptideTransaction = sequence;
+            riptideAwaitingPacket = true;
+            stampRiptidePacket();
+        }
+        finally {
+            lock.unlock();
+        }
+    }
+
+    public void acknowledgeRiptide(final int sequence) {
+        lock.lock();
+        try {
+            if (riptideTransaction != sequence) {
+                return;
+            }
+            // The client applied riptide before it sent the release, so the tick
+            // packet has arrived by the time this reply does.
+            stampRiptidePacket();
+            riptideTransaction = 0;
+            riptideAwaitingPacket = false;
+            riptideReleaseNoted = false;
+        }
+        finally {
+            lock.unlock();
+        }
+    }
+
+    /** Caller holds {@link #lock}. */
+    private void stampRiptidePacket() {
+        if (!riptideAwaitingPacket) {
+            return;
+        }
+        DataPacketFlying chosen = null;
+        for (final DataPacketFlying packet : flyingQueue) {
+            if (packet.getSequence() <= riptideAfterSequence) {
+                break;
+            }
+            if (packet.hasPos) {
+                chosen = packet;
+            }
+        }
+        if (chosen != null) {
+            chosen.tridentRelease = true;
+            riptideAwaitingPacket = false;
         }
     }
 
@@ -575,6 +725,10 @@ public class NetData extends ACheckData {
         acceptedSprintAnchorSequence = 0;
         maxSequence = 0;
         lastMatchedMoveToSequence = 0;
+        riptideAfterSequence = 0;
+        riptideReleaseNoted = false;
+        riptideTransaction = 0;
+        riptideAwaitingPacket = false;
         if (resetInput) {
             latestInput = null;
             lastTickInput = null;

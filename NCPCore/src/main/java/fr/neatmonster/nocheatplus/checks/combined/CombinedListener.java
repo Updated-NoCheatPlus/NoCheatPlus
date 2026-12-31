@@ -50,7 +50,6 @@ import fr.neatmonster.nocheatplus.checks.moving.MovingConfig;
 import fr.neatmonster.nocheatplus.checks.moving.MovingData;
 import fr.neatmonster.nocheatplus.checks.moving.model.PlayerMoveData;
 import fr.neatmonster.nocheatplus.checks.moving.model.PlayerMoveInfo;
-import fr.neatmonster.nocheatplus.compat.AlmostBoolean;
 import fr.neatmonster.nocheatplus.compat.Bridge1_13;
 import fr.neatmonster.nocheatplus.compat.Bridge1_9;
 import fr.neatmonster.nocheatplus.compat.BridgeMisc;
@@ -195,7 +194,22 @@ public class CombinedListener extends CheckListener implements JoinLeaveListener
     public void onReleasingTrident(Player player, Vector vel) {
         final IPlayerData pData = DataManager.getPlayerData(player);
         final MovingData data = pData.getGenericInstance(MovingData.class);
-        data.setTridentReleaseEvent(AlmostBoolean.MAYBE);
+        if (!TransactionChannel.isHooked()) {
+            data.setTridentReleaseEvent(true);
+            return;
+        }
+        final TransactionChannel channel = pData.getGenericInstance(TransactionChannel.class);
+        final NetData netData = pData.getGenericInstance(NetData.class);
+        // The Bukkit event is the server handling the release. The client applied
+        // riptide on the tick whose movement packet follows that release.
+        final int sequence = channel.send(player);
+        if (sequence > 0) {
+            netData.queueRiptide(sequence);
+            channel.addTask(sequence, () -> netData.acknowledgeRiptide(sequence));
+        }
+        else {
+            data.setTridentReleaseEvent(true);
+        }
     }
 
     /** 

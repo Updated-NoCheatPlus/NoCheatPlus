@@ -129,14 +129,7 @@ public class SurvivalFly extends Check {
         final PlayerMoveData thisMove = data.playerMoves.getCurrentMove();
         final PlayerMoveData lastMove = data.playerMoves.getFirstPastMove();
         final CombinedData cData = pData.getGenericInstance(CombinedData.class);
-        /*
-         * Actually forgot what this does. But quick guess might be idle move (0,0,0) on count 1 and riptide on count 2.
-         * TODO: Is this supposed to be here? (Move in MovingListener at the beginning of checkPayerMove?)
-         */
-        if (lastMove.tridentRelease.decideOptimistically() && multiMoveCount == 2 && lastMove.yDistance == 0.0) {
-            thisMove.tridentRelease = AlmostBoolean.YES;
-            lastMove.tridentRelease = AlmostBoolean.NO;
-        }
+
         /* Regular and past fromOnGround */
         final boolean fromOnGround = from.isOnGround() || useBlockChangeTracker && from.isOnGroundOpportune(cc.yOnGround, 0L, blockChangeTracker, data.blockChangeRef, tick);
         /* Regular and past toOnGround */
@@ -180,7 +173,6 @@ public class SurvivalFly extends Check {
         
         data.survivalFlyVelocityPass = false;
         data.survivalFlyVelocityPending = null;
-
 
         //////////////////////////////////////////////////////////
         // Run through the simulation/predictions              ///
@@ -755,7 +747,7 @@ public class SurvivalFly extends Check {
         final double x = thisMove.xAllowedDistance, y = thisMove.yAllowedDistance, z = thisMove.zAllowedDistance, h = thisMove.hAllowedDistance;
         final boolean cX = thisMove.collideX, cY = thisMove.collideY, cZ = thisMove.collideZ, cH = thisMove.collidesHorizontally;
         final boolean isJump = thisMove.isJump;
-        final AlmostBoolean tridentRelease = thisMove.tridentRelease;
+        final boolean tridentRelease = thisMove.tridentRelease;
         final int fireworks = data.fireworksBoostDuration;
         final int tagsLength = tags.size();
         final double[] res = processGliding(from, to, pData, data, player, isNormalOrPacketSplitMove, fromOnGround, toOnGround, debug, true);
@@ -825,8 +817,7 @@ public class SurvivalFly extends Check {
         // Yes, players can glide and riptide at the same time, increasing speed at a faster rate than chunks can load...
         // Surely a questionable decision on Mojang's part.
         // NOTE: For the elytra, this has to be done before applying gravity and other motion changes.
-        if (thisMove.tridentRelease.decideOptimistically()) {
-            thisMove.tridentRelease = AlmostBoolean.YES;
+        if (thisMove.tridentRelease) {
             Vector riptideVelocity = to.getRiptideVelocity(false); // Cannot glide while on ground, so no need to check for it.
             thisMove.xAllowedDistance += riptideVelocity.getX();
             thisMove.yAllowedDistance += riptideVelocity.getY();
@@ -1310,8 +1301,7 @@ public class SurvivalFly extends Check {
                 thisMove.zAllowedDistance *= (double) data.nextStuckInBlockHorizontal;
             }
             // Riptide works by propelling the player after releasing the trident (the effect only pushes the player, unless is on ground)
-            if (thisMove.tridentRelease.decideOptimistically()) {
-                thisMove.tridentRelease = AlmostBoolean.YES;
+            if (thisMove.tridentRelease) {
                 Vector riptideVelocity = to.getRiptideVelocity(onGround);
                 thisMove.xAllowedDistance += riptideVelocity.getX();
                 thisMove.zAllowedDistance += riptideVelocity.getZ();
@@ -1432,8 +1422,7 @@ public class SurvivalFly extends Check {
                 zTheoreticalDistance[i] *= (double) data.nextStuckInBlockHorizontal;
             }
         }
-        if (thisMove.tridentRelease.decideOptimistically()) {
-            thisMove.tridentRelease = AlmostBoolean.YES;
+        if (thisMove.tridentRelease) {
             Vector riptideVelocity = to.getRiptideVelocity(onGround);
             for (i = 0; i < 9; i++) {
                 xTheoreticalDistance[i] += riptideVelocity.getX();
@@ -2011,9 +2000,9 @@ public class SurvivalFly extends Check {
             }
             // Riptide at the start of the tick uses next-tick friction when the release was not split into two updates.
             boolean newFriction = false;
-            if (lastMove.tridentRelease.decide() && lastMove.toIsValid) {
+            if (lastMove.tridentRelease && lastMove.toIsValid) {
                 final PlayerMoveData secondLastMove = data.playerMoves.getSecondPastMove();
-                if (lastMove.from.onGround || secondLastMove.tridentRelease.decideOptimistically()
+                if (lastMove.from.onGround || secondLastMove.tridentRelease || secondLastMove.riptideGroundSplit
                     || (secondLastMove.toIsValid && secondLastMove.yDistance <= 0.0 && (secondLastMove.from.onGround || secondLastMove.fromLostGround))) {
                     newFriction = true;
                 }
@@ -2249,8 +2238,7 @@ public class SurvivalFly extends Check {
             if (from.isInLiquid()) {
                 configYAllowedDistance(thisMove, yTheoreticalDistance, from.getLiquidPushingVector(lastMove.xDistance, lastMove.zDistance, from.isInWater() ? BlockFlags.F_WATER : BlockFlags.F_LAVA).getY(), Operation.ADD);
             }
-            if (thisMove.tridentRelease.decideOptimistically()) {
-                thisMove.tridentRelease = AlmostBoolean.YES;
+            if (thisMove.tridentRelease) {
                 final Vector riptideVelocity = to.getRiptideVelocity(onGround);
                 if (onGround) thisMove.riptideGroundLift = from.getRiptideGroundLift();
                 final double fric = getLastYGroundRiptide(from, lastMove, data, cData);
@@ -2259,7 +2247,7 @@ public class SurvivalFly extends Check {
                 }
                 else configYAllowedDistance(thisMove, yTheoreticalDistance, riptideVelocity.getY(), Operation.ADD);
             }
-            if (lastMove.tridentRelease.decide() && lastMove.toIsValid) {
+            if (lastMove.tridentRelease && lastMove.toIsValid) {
                 final PlayerMoveData secondLastMove = data.playerMoves.getSecondPastMove();
                 if (lastMove.from.onGround || (secondLastMove.toIsValid && secondLastMove.yDistance <= 0.0 && (secondLastMove.from.onGround || secondLastMove.fromLostGround))) {
                     configYAllowedDistance(thisMove, yTheoreticalDistance, Magic.RIPTIDE_ON_GROUND_MOVE * data.lastFrictionVertical, Operation.SUBTRACT);
@@ -2593,7 +2581,7 @@ public class SurvivalFly extends Check {
             return new double[]{thisMove.yAllowedDistance, yDistanceAboveLimit};
         }
         //TODO: What if already vertical collided?
-        if (onGround && thisMove.tridentRelease.decideOptimistically() && thisMove.multiMoveCount == 1 
+        if (onGround && thisMove.tridentRelease && thisMove.multiMoveCount == 1 
             && !isNormalOrPacketSplitMove && MathUtil.isOffsetWithinPredictionEpsilon(thisMove.yDistance, Magic.RIPTIDE_ON_GROUND_MOVE)) {
             // Riptide from ground launch at the end of the movement stack; the actual riptide push will come next. Allowed this move as-is.
             // IMPORTANT NOTE: this move specifically will always cause NCP to fire a Bukkit-based split move on the first split move, no matter what.
@@ -2601,11 +2589,26 @@ public class SurvivalFly extends Check {
             //TODO: Can we able to do riptide and block step-on at the same time?
             thisMove.motionYAtStepOn = lastMove.toIsValid ? lastMove.yDistanceBeforeCollide : 0.0;
             // The riptide move was split into two moves: 1.2 upwards from ground and then the actual riptide push.
-            // We can therefore set the flag to YES from here on. The push will be handled below.
-            data.setTridentReleaseEvent(AlmostBoolean.YES);
+            // The lift itself is not the push. The next move applies it.
+            thisMove.riptideGroundSplit = true;
+            thisMove.tridentRelease = false;
+            data.setTridentReleaseEvent(true);
             yDistanceAboveLimit = 0.0;
             tags.add("grnd-riptide-split");
             return new double[]{thisMove.yAllowedDistance, yDistanceAboveLimit};
+        }
+        // Ground riptide calls move() for the 1.2 lift. Stuck speed scales that move and then zeros velocity,
+        if (onGround && thisMove.tridentRelease && data.nextStuckInBlockVertical != 1.0) {
+            final double stuckLift = from.collide(new Vector(0.0, Magic.RIPTIDE_ON_GROUND_MOVE * data.nextStuckInBlockVertical, 0.0), true, from.getBoundingBox()).getY();
+            if (MathUtil.isOffsetWithinPredictionEpsilon(thisMove.yDistance, stuckLift)) {
+                thisMove.yAllowedDistance = stuckLift;
+                thisMove.yDistanceBeforeCollide = 0.0;
+                thisMove.motionYAtStepOn = 0.0;
+                thisMove.tridentRelease = false;
+                yDistanceAboveLimit = 0.0;
+                tags.add("grnd-riptide-stuck");
+                return new double[]{thisMove.yAllowedDistance, yDistanceAboveLimit};
+            }
         }
         
         
@@ -2801,7 +2804,7 @@ public class SurvivalFly extends Check {
 
     private double getLastYGroundRiptide(PlayerLocation from, PlayerMoveData lastMove, MovingData data, CombinedData cData) {
         double tmp = 0.0;
-        if (lastMove.tridentRelease == AlmostBoolean.MAYBE) {
+        if (lastMove.riptideGroundSplit) {
             if (lastMove.from.inWater) {
                 return from.getFluidFallingAdjustedMovement(data.lastGravity, true, new Vector(0.0, 0.0, 0.0), false).getY();
             }
@@ -2869,6 +2872,31 @@ public class SurvivalFly extends Check {
                     fromOnGround, toOnGround, debug, true, false, false);
             hAllowedDistance = regular[0];
             hDistanceAboveLimit = regular[1];
+        }
+        // Pre-1.21.2 clients do not send WASD. If the sprint flag is off by one transition,
+        // every candidate misses and the no-input fallback flags a legal walk or sprint.
+        //TODO: TEMPORARY Fix, will look how actual state wiring
+        if (hDistanceAboveLimit > 0.0 && isNormalOrPacketSplitMove && !BridgeMisc.isWASDImpulseKnown(player)
+                && !from.isInLiquid() && !Bridge1_9.isGliding(player)) {
+            final boolean packetSprinting = thisMove.sprinting;
+            final boolean sprintRetry = !packetSprinting && player.getFoodLevel() > 5
+                    && (serverSprinting || pData.isSprinting() || lastMove.toIsValid && lastMove.sprinting);
+            if (packetSprinting || sprintRetry) {
+                thisMove.sprinting = !packetSprinting;
+                final double[] retry = prepareSpeedEstimation(from, to, pData, player, data, thisMove, lastMove,
+                        fromOnGround, toOnGround, debug, true, false, false);
+                if (MathUtil.isOffsetWithinPredictionEpsilon(thisMove.xDistance, thisMove.xAllowedDistance)
+                        && MathUtil.isOffsetWithinPredictionEpsilon(thisMove.zDistance, thisMove.zAllowedDistance)) {
+                    tags.remove("hdistrel");
+                    tags.add("sprint_sync");
+                    return retry;
+                }
+                thisMove.sprinting = packetSprinting;
+                final double[] restored = prepareSpeedEstimation(from, to, pData, player, data, thisMove, lastMove,
+                        fromOnGround, toOnGround, debug, true, false, false);
+                hAllowedDistance = restored[0];
+                hDistanceAboveLimit = restored[1];
+            }
         }
         /*
          * 0: If we got a speed violation and the player is using an item, assume it to be a "noslowdown" violation.

@@ -81,12 +81,12 @@ public class PlayerMoveData extends MoveData {
      * on ground, the code executes normally within a single movement update,
      * resulting in a single packet of {@code x1 y3.2 z1}.
      * </pre>
-     * The {@code MAYBE} flag represents the on ground state during riptide,
-     * when that state is handled separately/split, rather than representing the
-     * riptide action itself.
-     * 
+     * True on the tick that applies the riptide push.
      */
-    public AlmostBoolean tridentRelease;
+    public boolean tridentRelease;
+
+    /** This move was the 1.2 ground lift of a riptide split across two updates. */
+    public boolean riptideGroundSplit;
 
     /** Upward offset of a riptide launched from ground within this move, 0.0 if none. */
     public double riptideGroundLift;
@@ -423,7 +423,8 @@ public class PlayerMoveData extends MoveData {
         collidesHorizontally = false;
         yDistanceBeforeCollide = 0.0;
         hasImpulse = AlmostBoolean.NO;
-        tridentRelease = AlmostBoolean.NO;
+        tridentRelease = false;
+        riptideGroundSplit = false;
         riptideGroundLift = 0.0;
         // Super class last, because it'll set valid to true in the end.
         super.resetBase();

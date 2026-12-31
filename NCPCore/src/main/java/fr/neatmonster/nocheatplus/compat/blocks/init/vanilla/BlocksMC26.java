@@ -69,7 +69,7 @@ public class BlocksMC26 implements BlockPropertiesSetup {
             
             BlockProperties.setBlockProps("SHELF_MUSHROOM", BlockProperties.instantType);
             // Set flags because auto collection treat as passable having the word "mushroom"
-            BlockFlags.addFlags("SHELF_MUSHROOM",  BlockFlags.F_BOUNCE | BlockFlags.F_BED | BlockFlags.F_GROUND);
+            BlockFlags.setBlockFlags("SHELF_MUSHROOM", BlockFlags.F_BOUNCE | BlockFlags.F_BED | BlockFlags.F_GROUND);
             // red shrub added in Instant_plants
         }
         if (ServerVersion.isAtLeast("26.4")) {

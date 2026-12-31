@@ -241,7 +241,7 @@ public class MovingData extends ACheckData implements IDataOnRemoveSubCheckData,
     // *----------Data of the CreativeFly check----------*
     /** Duration of the boost effect in ticks. Set in the BlockInteractListener. */
     public int fireworksBoostDuration = 0;
-    private AlmostBoolean tridentRelease = AlmostBoolean.NO; 
+    private boolean tridentRelease; 
 
     // *----------Data of the MorePackets check----------*
     /** Packet frequency count. */
@@ -921,18 +921,18 @@ public class MovingData extends ACheckData implements IDataOnRemoveSubCheckData,
     }
     
     /**
-     * Set on {@link org.bukkit.event.player.PlayerRiptideEvent} to "MAYBE", as we don't yet know whether the riptide push is applied with or without the 1.2 vertical move from ground.
+     * Set when the riptide tick is known, or when a ground split hands the push to the next move.
      */
-    public void setTridentReleaseEvent(AlmostBoolean isReleased) {
-        tridentRelease = isReleased == null ? AlmostBoolean.NO : isReleased;
+    public void setTridentReleaseEvent(final boolean isReleased) {
+        tridentRelease = isReleased;
     }
 
     /**
      * Set when pass to PlayerMoveData, also reset state
      */
-    public AlmostBoolean consumeTridentReleaseEvent() {
-        final AlmostBoolean result = tridentRelease == null ? AlmostBoolean.NO : tridentRelease;
-        tridentRelease = AlmostBoolean.NO;
+    public boolean consumeTridentReleaseEvent() {
+        final boolean result = tridentRelease;
+        tridentRelease = false;
         return result;
     }
     
